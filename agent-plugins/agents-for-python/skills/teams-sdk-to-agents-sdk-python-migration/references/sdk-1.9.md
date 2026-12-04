@@ -1,7 +1,7 @@
-# Released Python SDK 1.9.0 implementation notes
+# Released Python SDK 1.9/1.10 implementation notes
 
-These notes were checked against installed 1.9.0 distributions and the protected
-contracts. Apply them to the frozen 1.9.0 selection; recheck APIs for another release.
+These notes capture API behavior from installed 1.9.0 and 1.10.0 distributions
+and the protected contracts. Recheck relevant APIs when changing the frozen selection.
 Source paths below are relative to the installed environment's site-packages,
 not guessed paths in the SDK GitHub repository.
 
@@ -26,6 +26,12 @@ host and pass it to `start_agent_process(request, agent, adapter)`. Capturing
 `context.adapter` lets background work continue a conversation after the turn ends.
 Both the AgentApplication `adapter=` constructor option and its `.adapter` property
 are deprecated in 1.9.0.
+
+SDK 1.10.0 looks up a Teams token provider while constructing its typed context,
+before any token is acquired. An offline `Connections` implementation must return a
+provider and reject unexpected `provider.get_access_token(...)` calls, not reject
+provider lookup. Preserve unconditional extension/context construction; changing the
+SDK route path according to the concrete connection-manager type bypasses the test.
 
 ## Configured startup and authenticated messages
 

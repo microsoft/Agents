@@ -142,9 +142,14 @@ BASE_ACTIVITY = {
 }
 
 
+class OfflineTokenProvider:
+    async def get_access_token(self, *args, **kwargs):
+        raise AssertionError("Unexpected credential request in an offline contract")
+
+
 class OfflineConnections:
     def get_token_provider(self, *args, **kwargs):
-        raise AssertionError("Unexpected credential request in an offline contract")
+        return OfflineTokenProvider()
 
 
 class HostingContracts(unittest.IsolatedAsyncioTestCase):

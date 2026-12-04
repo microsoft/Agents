@@ -42,7 +42,7 @@ Do not substitute the older similarly named hosting-teams distribution.
 
 ## Application construction and hosting
 
-For the 1.9.0 selection, first read [released API pitfalls](references/sdk-1.9.md).
+For 1.9.x and 1.10.0, first read [released API pitfalls](references/sdk-1.9.md).
 It records the constructor, injection, readiness, invoke and Graph failures found by real
 synchronization contracts, with source locations inside the released distributions.
 Do not guess repository directory layouts or release-tag URLs as substitutes for those APIs.
