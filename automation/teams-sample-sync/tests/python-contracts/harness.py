@@ -13,6 +13,8 @@ import socket
 import subprocess
 import sys
 import time
+import unittest
+from unittest.mock import patch
 from weakref import WeakKeyDictionary
 from urllib.request import urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +33,12 @@ from microsoft_agents.hosting.core import TurnContext
 
 
 APPLICATION_ADAPTERS = WeakKeyDictionary()
+APPLICATION_RESOURCES = WeakKeyDictionary()
+SYNTHETIC_AUTH = {
+    "CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID": "11111111-1111-4111-8111-111111111111",
+    "CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTSECRET": "local-validation-placeholder",
+    "CONNECTIONS__SERVICE_CONNECTION__SETTINGS__TENANTID": "22222222-2222-4222-8222-222222222222",
+}
 PROCESS_SPEC = importlib.util.spec_from_file_location(
     "python_process", Path(__file__).resolve().parents[2] / "scripts/python_process.py"
 )
@@ -69,8 +77,11 @@ def file_transfer_server(get_status=200, put_status=201):
 
 
 class MemoryAdapter(CloudAdapter):
-    def __init__(self):
-        super().__init__(connection_manager=OfflineConnections())
+    def __init__(self, connection_manager=None):
+        super().__init__(
+            connection_manager=connection_manager if connection_manager is not None else OfflineConnections()
+        )
+        self.use_sdk_continuation = connection_manager is not None
         self.sent = []
         self.continued = []
 
@@ -93,7 +104,29 @@ class MemoryAdapter(CloudAdapter):
             "agent_app_id": agent_app_id,
             "activity": continuation_activity.model_dump(mode="json", by_alias=True, exclude_none=True),
         })
-        context = TurnContext(self, continuation_activity)
+        if self.use_sdk_continuation:
+            return await super().continue_conversation(
+                agent_app_id, continuation_activity, callback
+            )
+        await self._run_continuation(
+            continuation_activity, callback, self.create_claims_identity(agent_app_id)
+        )
+
+    async def continue_conversation_with_claims(
+        self, claims_identity, continuation_activity, callback, audience=None
+    ):
+        self.continued.append({
+            "agent_app_id": claims_identity.get_app_id(),
+            "activity": continuation_activity.model_dump(mode="json", by_alias=True, exclude_none=True),
+        })
+        if self.use_sdk_continuation:
+            return await super().continue_conversation_with_claims(
+                claims_identity, continuation_activity, callback, audience
+            )
+        await self._run_continuation(continuation_activity, callback, claims_identity)
+
+    async def _run_continuation(self, continuation_activity, callback, identity):
+        context = TurnContext(self, continuation_activity, identity=identity)
         try:
             await callback(context)
         finally:
@@ -114,12 +147,61 @@ class OfflineConnections:
         raise AssertionError("Unexpected credential request in an offline contract")
 
 
-def sample_application(overrides=None):
+class HostingContracts(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_service_connection_fails_during_startup(self):
+        host = importlib.import_module("src.start_server")
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(ValueError):
+                host.create_web_app()
+
+    async def test_partial_service_connection_fails_during_startup(self):
+        host = importlib.import_module("src.start_server")
+        client_id = SYNTHETIC_AUTH["CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID"]
+        with patch.dict(os.environ, {
+            "CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID": client_id,
+        }, clear=True):
+            with self.assertRaises(ValueError):
+                host.create_web_app()
+
+
+def sample_application(overrides=None, *, configuration=None, connection_manager=None):
     module = importlib.import_module("src.agent")
-    adapter = MemoryAdapter()
-    app = module.create_agent({}, OfflineConnections(), **(overrides or {}))
+    adapter = MemoryAdapter(connection_manager)
+    options = dict(overrides or {})
+    resource = None
+    sample = Path(module.__file__).resolve().parents[1].name
+    if sample == "agent-targeted-messages":
+        from src.reminders import ReminderService
+
+        services = {key: options.pop(key) for key in ("now", "schedule") if key in options}
+        resource = ReminderService(**services)
+        options["reminders"] = resource
+    elif sample == "bot-attachments":
+        from src.uploads import UploadService
+
+        services = {key: options.pop(key) for key in ("download", "upload") if key in options}
+        resource = UploadService(**services)
+        options["uploads"] = resource
+    app = module.create_agent(
+        configuration if configuration is not None else {},
+        connection_manager if connection_manager is not None else OfflineConnections(),
+        **options,
+    )
     APPLICATION_ADAPTERS[app] = adapter
+    if resource is not None:
+        APPLICATION_RESOURCES[app] = resource
     return app
+
+
+async def close_application(app):
+    resource = APPLICATION_RESOURCES.get(app)
+    if resource is not None:
+        await resource.close()
+        APPLICATION_RESOURCES.pop(app, None)
+
+
+async def wait_for_uploads(app):
+    await APPLICATION_RESOURCES[app].wait()
 
 
 def invoke_response(sent):
@@ -136,9 +218,14 @@ def sample_http():
         port = reservation.getsockname()[1]
     root = sys.argv[1]
     checks = Path(__file__).resolve().parents[2] / "scripts/python_checks.py"
+    environment = {
+        key: value for key, value in os.environ.items()
+        if not key.upper().startswith(("CONNECTIONS__", "CONNECTIONSMAP__", "AGENTAPPLICATION__"))
+    }
     child = PROCESS.start_process(
         [sys.executable, "-I", "-B", str(checks), "serve", root],
-        cwd=root, env={**os.environ, "PORT": str(port)}, stdin=subprocess.DEVNULL,
+        cwd=root, env={**environment, **SYNTHETIC_AUTH, "PORT": str(port)},
+        stdin=subprocess.DEVNULL,
     )
     url = f"http://127.0.0.1:{port}"
     try:
@@ -164,7 +251,10 @@ async def dispatch(app, payload, teams_client=None):
     adapter = APPLICATION_ADAPTERS.get(app) or MemoryAdapter()
     adapter.sent = []
     activity = Activity.model_validate({**deepcopy(BASE_ACTIVITY), **payload})
-    context = TurnContext(adapter, activity)
+    app_id = SYNTHETIC_AUTH["CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID"]
+    context = TurnContext(
+        adapter, activity, identity=adapter.create_claims_identity(app_id)
+    )
     if teams_client is not None:
         from microsoft_teams.api import ApiClient
         context.services.set(ApiClient, teams_client)

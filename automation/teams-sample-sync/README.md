@@ -175,7 +175,7 @@ rejects a runtime that differs from the configured patch version.
 
 Python Teams sample CI explicitly discovers `samples/python/teams/*`, while the
 existing immediate Python samples retain their 3.10/current coverage. Teams CI tests
-3.11.14 and current Python; it resolves runtime-specific wheels into temporary hash
+3.11.14 and Python 3.12; it resolves runtime-specific wheels into temporary hash
 locks without editing generated files. This broader compatibility matrix differs from
 the reproducible synchronization runtime. Validate an available generated sample with:
 
@@ -183,6 +183,8 @@ the reproducible synchronization runtime. Validate an available generated sample
 .sync/python-tools/bin/python -I automation/teams-sample-sync/scripts/python_sample_ci.py samples/python/teams/bot-cards automation/teams-sample-sync/tests/python-contracts
 ```
 
+Synchronization CI also runs that seven-sample compatibility matrix for relevant
+automation, skill and workflow changes, even when no generated sample file changed.
 Protected suites use real SDK dispatch with offline service transports. Missing, empty,
 skipped or expected-failure suites fail. Local mocked results do not establish Teams
 installation, permissions, Graph transcript access, file consent or proactive delivery

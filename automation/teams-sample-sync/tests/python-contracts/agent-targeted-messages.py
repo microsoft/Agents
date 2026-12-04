@@ -3,10 +3,19 @@
 
 """Targeted reminders retain ownership, cancellation and proactive delivery."""
 
+import asyncio
+import json
 import unittest
 from unittest.mock import AsyncMock
 
-from harness import APPLICATION_ADAPTERS, dispatch, invoke_response, sample_application
+from harness import (
+    APPLICATION_ADAPTERS,
+    HostingContracts,
+    close_application,
+    dispatch,
+    invoke_response,
+    sample_application,
+)
 
 
 GROUP = {"id": "chat-1;messageid=123", "isGroup": True, "conversationType": "groupChat"}
@@ -39,7 +48,7 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         })
 
     async def asyncTearDown(self):
-        await self.app.close_background_tasks()
+        await close_application(self.app)
 
     def assert_private(self, activity, recipient):
         self.assertEqual(activity["recipient"]["id"], recipient)
@@ -47,6 +56,145 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
             entity.get("type") == "activityTreatment" and entity.get("treatment") == "targeted"
             for entity in activity.get("entities", [])
         ))
+
+    async def test_reminder_description_preserves_later_time_expressions(self):
+        sent = await dispatch(self.app, {
+            "text": "remind me in 5 minutes to leave in 10 minutes",
+        })
+        self.assertIn("leave in 10 minutes", json.dumps(sent))
+        self.assertEqual(self.driver.timers[0]["seconds"], 300)
+
+    async def test_reminder_delay_is_positive_and_at_most_thirty_days(self):
+        for duration in ("0s", "2592001s"):
+            with self.subTest(duration=duration):
+                sent = await dispatch(self.app, {
+                    "text": f"remind me in {duration} rejected",
+                })
+                self.assertFalse(any(item.get("attachments") for item in sent))
+                self.assertEqual(self.driver.timers, [])
+        await dispatch(self.app, {"text": "remind me in 2592000s supported maximum"})
+        self.assertEqual(self.driver.timers[0]["seconds"], 2592000)
+
+    async def test_snooze_uses_the_same_positive_thirty_day_limit(self):
+        for minutes in (0, -1, 43201, True):
+            with self.subTest(minutes=minutes):
+                sent = await dispatch(self.app, {
+                    "type": "invoke", "name": "adaptiveCard/action",
+                    "value": {"action": {
+                        "type": "Action.Execute", "verb": "snooze_reminder",
+                        "data": {
+                            "action": "snooze_reminder",
+                            "snoozeMinutes": minutes,
+                            "reminderText": "invalid",
+                        },
+                    }},
+                })
+                self.assertIn("Invalid snooze duration", json.dumps(invoke_response(sent)))
+                self.assertEqual(self.driver.timers, [])
+        await dispatch(self.app, {
+            "type": "invoke", "name": "adaptiveCard/action",
+            "value": {"action": {
+                "type": "Action.Execute", "verb": "snooze_reminder",
+                "data": {
+                    "action": "snooze_reminder",
+                    "snoozeMinutes": 43200,
+                    "reminderText": "maximum",
+                },
+            }},
+        })
+        self.assertEqual(self.driver.timers[0]["seconds"], 2592000)
+
+    async def test_failed_snooze_confirmation_leaves_no_active_reminder(self):
+        adapter = APPLICATION_ADAPTERS[self.app]
+        original_send = adapter.send_activities
+        adapter.send_activities = AsyncMock(side_effect=RuntimeError("confirmation failed"))
+        try:
+            with self.assertRaises(RuntimeError):
+                await dispatch(self.app, {
+                    "type": "invoke", "name": "adaptiveCard/action",
+                    "value": {"action": {
+                        "type": "Action.Execute", "verb": "snooze_reminder",
+                        "data": {
+                            "action": "snooze_reminder",
+                            "snoozeMinutes": 5,
+                            "reminderText": "not confirmed",
+                        },
+                    }},
+                })
+        finally:
+            adapter.send_activities = original_send
+        self.assertTrue(all(timer["cancelled"] for timer in self.driver.timers))
+        listed = await dispatch(self.app, {"text": "my-reminders"})
+        self.assertEqual(listed[0]["text"], "You have no active reminders.")
+
+    async def test_failed_delivery_is_logged_and_is_not_silently_retried(self):
+        await dispatch(self.app, {"text": "remind me in 1s one-shot delivery"})
+        adapter = APPLICATION_ADAPTERS[self.app]
+        original_send = adapter.send_activities
+        adapter.send_activities = AsyncMock(side_effect=RuntimeError("delivery failed"))
+        try:
+            with self.assertLogs(level="ERROR") as observed:
+                await self.driver.timers[0]["run"]()
+        finally:
+            adapter.send_activities = original_send
+        self.assertTrue(any(record.exc_info for record in observed.records))
+        self.assertEqual(len(self.driver.timers), 1)
+        listed = await dispatch(self.app, {"text": "my-reminders"})
+        self.assertEqual(listed[0]["text"], "You have no active reminders.")
+
+    async def test_reaction_failures_send_an_explanatory_response(self):
+        self.reaction.side_effect = RuntimeError("reaction rejected")
+        for command, operation in (("add-reaction like", "add"), ("remove-reaction heart", "remove")):
+            with self.subTest(operation=operation):
+                try:
+                    sent = await dispatch(self.app, {"text": command})
+                except RuntimeError as error:
+                    self.fail(f"Reaction failure escaped SDK dispatch: {error}")
+                text = " ".join(item.get("text", "") for item in sent).lower()
+                self.assertIn(operation, text)
+                self.assertRegex(text, r"fail|could not|unable")
+
+    async def test_native_scheduler_delivers_and_shutdown_cancels_pending_work(self):
+        app = sample_application()
+        adapter = APPLICATION_ADAPTERS[app]
+        delivered = asyncio.Event()
+        original_send = adapter.send_activities
+
+        async def observe(context, activities):
+            responses = await original_send(context, activities)
+            if "native delivery" in json.dumps(adapter.sent):
+                delivered.set()
+            return responses
+
+        try:
+            await dispatch(app, {"text": "remind me in 2s native delivery"})
+            adapter.send_activities = observe
+            adapter.sent = []
+            await asyncio.wait_for(delivered.wait(), timeout=10)
+            self.assertIn("native delivery", json.dumps(adapter.sent))
+            before = set(asyncio.all_tasks())
+            await dispatch(app, {"text": "remind me in 60s cancel at shutdown"})
+            pending = set(asyncio.all_tasks()) - before
+            self.assertTrue(pending)
+            await close_application(app)
+            self.assertTrue(all(task.done() for task in pending))
+        finally:
+            await close_application(app)
+
+    async def test_delivered_card_dismissal_acknowledges_without_rescheduling(self):
+        await dispatch(self.app, {"text": "remind me in 1s delivered card"})
+        await self.driver.timers[0]["run"]()
+        adapter = APPLICATION_ADAPTERS[self.app]
+        identifier = adapter.sent[-1]["attachments"][0]["content"]["actions"][0]["data"]["reminderId"]
+        sent = await dispatch(self.app, {
+            "type": "invoke", "name": "adaptiveCard/action",
+            "value": {"action": {
+                "type": "Action.Execute", "verb": "dismiss_reminder",
+                "data": {"reminderId": identifier},
+            }},
+        })
+        self.assertIn("Reminder dismissed", json.dumps(invoke_response(sent)))
+        self.assertEqual(len(self.driver.timers), 1)
 
     async def test_personal_reminder_confirms_and_delivers_without_targeting(self):
         sent = await dispatch(self.app, {
@@ -125,7 +273,7 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
             }, teams_client=client)
             client.reactions.delete.assert_awaited_once_with(GROUP["id"], "reply-1", "heart")
         finally:
-            await app.close_background_tasks()
+            await close_application(app)
 
     async def test_slash_reactions_are_blocked_and_prompt_preview_is_preserved(self):
         sent = await dispatch(self.app, {
@@ -183,25 +331,29 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
 
     async def test_reaction_events_preserve_added_and_removed_behavior(self):
         added = await dispatch(self.app, {
+            "from": {"id": "user-2", "name": "Ada"},
             "type": "messageReaction", "reactionsAdded": [{
                 "type": "like", "user": {"displayName": "Ada"},
             }],
         })
         self.assertTrue(any("like" in item.get("text", "") for item in added))
+        self.assertTrue(any("Ada" in item.get("text", "") for item in added))
         removed = await dispatch(self.app, {
+            "from": {"id": "user-2", "name": "Ada"},
             "type": "messageReaction", "reactionsRemoved": [{
                 "type": "heart", "user": {"displayName": "Ada"},
             }],
         })
         # Python's pinned source acknowledges removals; retain its explicit behavior.
         self.assertTrue(any("removed" in item.get("text", "") and "heart" in item.get("text", "") for item in removed))
+        self.assertTrue(any("Ada" in item.get("text", "") for item in removed))
 
     async def test_invalid_times_and_shutdown_do_not_leave_timers(self):
         for text in ("remind me in -1s invalid", "remind me in 999999999999999999999h overflow"):
             await dispatch(self.app, {"text": text, "conversation": GROUP})
         self.assertEqual(self.driver.timers, [])
         await dispatch(self.app, {"text": "remind me in 1h cleanup", "conversation": GROUP})
-        await self.app.close_background_tasks()
+        await close_application(self.app)
         self.assertTrue(all(timer["cancelled"] for timer in self.driver.timers))
 
     async def test_application_instances_do_not_share_reminders(self):
@@ -211,4 +363,4 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
             sent = await dispatch(other, {"text": "my-reminders", "conversation": GROUP})
             self.assertEqual(sent[0]["text"], "You have no active reminders.")
         finally:
-            await other.close_background_tasks()
+            await close_application(other)

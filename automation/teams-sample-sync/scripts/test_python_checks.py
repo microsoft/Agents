@@ -55,20 +55,36 @@ class ProtectedRunnerTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Unexpected external requests", result.stderr)
 
-    def test_external_contract_socket_request_fails(self):
+    def test_passive_listener_address_lookup_is_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contract = root / "contract.py"
+            contract.write_text(
+                "import unittest, socket\nclass Contract(unittest.TestCase):\n"
+                "    def test_listener(self):\n"
+                "        socket.getaddrinfo(None, 0, type=socket.SOCK_STREAM,\n"
+                "                           flags=socket.AI_PASSIVE)\n",
+                encoding="utf-8",
+            )
+            result = self.run_check(root, "contracts", str(contract))
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_external_socket_request_after_passive_lookup_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             contract = root / "contract.py"
             contract.write_text(
                 "import unittest, socket\nclass Contract(unittest.TestCase):\n"
                 "    def test_request(self):\n"
+                "        socket.getaddrinfo(None, 0, type=socket.SOCK_STREAM,\n"
+                "                           flags=socket.AI_PASSIVE)\n"
                 "        with socket.socket() as client:\n"
                 "            client.connect(('203.0.113.1', 443))\n",
                 encoding="utf-8",
             )
             result = self.run_check(root, "contracts", str(contract))
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Unexpected external request", result.stderr)
+            self.assertIn("Unexpected external request: 203.0.113.1", result.stderr)
 
     def test_spawned_http_host_cannot_hide_external_request(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -106,7 +122,6 @@ class ProtectedRunnerTests(unittest.TestCase):
                 CHECKS.http_smoke(root)
             observed = [json.loads(line) for line in (root / "requests.jsonl").read_text().splitlines()]
             self.assertEqual(observed, [
-                {"method": "GET", "path": "/", "configured": False, "ambient": []},
                 {"method": "GET", "path": "/", "configured": True, "ambient": []},
                 {"method": "POST", "path": "/api/messages", "configured": True, "ambient": []},
             ])
@@ -132,6 +147,25 @@ class ProtectedRunnerTests(unittest.TestCase):
             root = Path(directory)
             with self.assertRaisesRegex(ValueError, "missing"):
                 CHECKS.run_contracts(root, root / "missing.py")
+
+    def test_supplementary_sample_failures_block_successful_protected_contracts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contract = root / "contract.py"
+            contract.write_text(
+                "import unittest\nclass Contract(unittest.TestCase):\n"
+                "    def test_protected(self):\n        pass\n",
+                encoding="utf-8",
+            )
+            (root / "tests").mkdir()
+            (root / "tests/test_failure.py").write_text(
+                "import unittest\nclass SampleTests(unittest.TestCase):\n"
+                "    def test_sample(self):\n        self.fail('supplementary regression')\n",
+                encoding="utf-8",
+            )
+            result = self.run_check(root, "contracts", str(contract))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("supplementary regression", result.stderr)
 
     def test_empty_suite_fails(self):
         with tempfile.TemporaryDirectory() as directory:
