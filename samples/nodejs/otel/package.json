@@ -16,7 +16,7 @@
     "agentsplayground": "agentsplayground"
   },
   "devDependencies": {
-    "@microsoft/aspire-cli": "17.0.0",
+    "@microsoft/aspire-cli": "17.0.1",
     "@microsoft/m365agentsplayground": "0.2.30",
     "typescript": "^7.0.2"
   },
@@ -29,7 +29,7 @@
     "@opentelemetry/exporter-trace-otlp-grpc": "0.301.2",
     "@opentelemetry/exporter-metrics-otlp-grpc": "0.301.2",
     "@opentelemetry/exporter-logs-otlp-grpc": "0.301.2",
-    "@opentelemetry/instrumentation-http": "0.301.2",
+    "@opentelemetry/instrumentation-http": "0.302.0",
     "@opentelemetry/instrumentation-undici": "0.35.1",
     "@opentelemetry/resources": "3.1.1",
     "@opentelemetry/sdk-metrics": "3.1.1",

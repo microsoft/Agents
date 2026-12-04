@@ -36,7 +36,7 @@
     "zone.js": "0.16.3"
   },
   "devDependencies": {
-    "@microsoft/aspire-cli": "17.0.0",
+    "@microsoft/aspire-cli": "17.0.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "esbuild": "^0.28.2"
