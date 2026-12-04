@@ -17,8 +17,8 @@
   },
   "devDependencies": {
     "@microsoft/microsoft-graph-types": "^2.43.1",
-    "@types/node": "^22.20.5",
-    "typescript": "~5.9.3"
+    "@types/node": "^26.6.11",
+    "typescript": "~7.0.2"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vscode-jsonrpc": "10.0.2"
