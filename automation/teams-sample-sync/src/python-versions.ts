@@ -115,11 +115,17 @@ export async function resolvePythonSdkVersions (
   for (const name of PYTHON_SDK_PACKAGES) {
     const index = await metadata(`https://pypi.org/pypi/${name}/json`)
     const releases = record(index.releases, `${name}.releases`)
+    const versions = runPolicy(runtime, {
+      operation: 'versions',
+      minimum,
+      versions: Object.keys(releases),
+    }) as string[]
     feeds[name] = []
 
-    for (const [version, artifacts] of Object.entries(releases)) {
-      // Coarse major filtering only; packaging owns all version semantics.
-      if (version.split('.')[0] !== minimum.split('.')[0] || !Array.isArray(artifacts) || artifacts.length === 0) {
+    for (const version of versions) {
+      const artifacts = releases[version]
+
+      if (!Array.isArray(artifacts) || artifacts.length === 0) {
         continue
       }
 
