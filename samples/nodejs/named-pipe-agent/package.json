@@ -14,11 +14,11 @@
     "start": "node --env-file .env ./dist/index.js"
   },
   "dependencies": {
-    "@microsoft/agents-hosting": "1.9.1",
-    "@microsoft/agents-hosting-directline-namedpipes": "1.9.1"
+    "@microsoft/agents-hosting": "1.10.2",
+    "@microsoft/agents-hosting-directline-namedpipes": "1.10.2"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   },
   "keywords": [],

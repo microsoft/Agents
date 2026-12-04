@@ -15,16 +15,16 @@
   "type": "module",
   "description": "",
   "dependencies": {
-    "langchain": "^1.6.0",
+    "langchain": "^1.6.8",
     "@langchain/langgraph": "^1.4.16",
-    "@langchain/openai": "^1.8.0",
-    "@microsoft/agents-hosting-express": "1.9.1",
+    "@langchain/openai": "^1.8.5",
+    "@microsoft/agents-hosting-express": "1.10.2",
     "express": "^5.3.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@microsoft/m365agentsplayground": "^0.2.29",
-    "@types/node": "^26.6.6",
+    "@microsoft/m365agentsplayground": "^0.2.30",
+    "@types/node": "^26.6.11",
     "nodemon": "^3.1.14",
     "npm-run-all": "^4.1.5",
     "typescript": "^7.0.2"
