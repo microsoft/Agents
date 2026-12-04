@@ -17,7 +17,7 @@ This sample is a ready-to-run example for integrating Copilot Studio agents with
 
 ## 1. Prerequisites
 
-1. [Node.js](https://nodejs.org) version 20 or higher  
+1. [Node.js](https://nodejs.org) version 22 or higher
    ```bash
    node --version
    ```
@@ -197,12 +197,14 @@ Key packages used:
 
 The Copilot Studio Client requires a user token to operate. This sample uses a user-interactive flow to get the user token for the application ID created above.
 
+The sample uses the application origin as its redirect URI. When Microsoft Entra returns an OAuth response to that URL, the page loads the MSAL Browser v5 redirect bridge. The bridge returns the response to the main Web Chat window. Serve the redirect response without a `Cross-Origin-Opener-Policy` header. [MSAL redirect bridge documentation](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/redirect-bridge)
+
 ## 10. Troubleshooting
 
 ### Common Issues
 
 **Build Errors:**
-- Ensure Node.js version 20+ is installed
+- Ensure Node.js version 22+ is installed
 - Run `npm install` to install all dependencies
 - Check that `settings.TEMPLATE.js` has been renamed to `settings.js`
 - Check that `settings.js` has valid configuration values
