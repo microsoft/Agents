@@ -26,6 +26,12 @@ host cleanup. `UploadService.wait()` drains its tracked work for contracts. The
 protected harness owns these instances too; keep their state/cleanup off SDK application
 objects. The reminder scheduling override accepts an async callback and seconds and
 returns a cancellation callable; the normal implementation uses asyncio.
+The reminder owner implements creation, lookup/listing, cancellation, snooze,
+delivery and shutdown; the application factory only composes SDK objects and thin
+routes. Put card builders in their own cohesive module. Use one authoritative
+scheduled-handle registry rather than parallel task/cancellation sets plus a
+cancellation field on every reminder. Split feature modules before any source file
+reaches 500 physical lines; the trusted project check rejects oversized files.
 
 ## Cards
 

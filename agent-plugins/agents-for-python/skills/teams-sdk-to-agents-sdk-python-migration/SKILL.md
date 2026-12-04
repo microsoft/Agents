@@ -71,9 +71,15 @@ its idempotent `close()` from aiohttp cleanup. Keep domain operations and card b
 separate from thin SDK routes. A service owning reminders or uploads is not a generic
 dependency container, and its lifecycle does not belong on dynamically added SDK
 application attributes.
+Application, extension and route construction stays identical for production and
+injected `Connections`; only external credential/HTTP operations are substituted.
+Keep SDK contexts and response serialization active in offline tests.
 
 Use normal SDK model constructors for activities, attachments and suggested actions.
 Keep JSON dictionaries for card content and genuinely untyped payload boundaries.
+After construction, append SDK `Entity` instances to `Activity.entities`, not raw
+dictionaries: mutating that list bypasses constructor validation and SDK targeting
+expects each entry to expose typed entity fields.
 Capture SDK `Conversation`/reference data, filtered authentication claims and the
 incoming adapter for background work, not a completed `TurnContext`. Prefer the released
 proactive API with an explicit adapter. A channel recipient such as `28:<GUID>` is not

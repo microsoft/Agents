@@ -61,6 +61,9 @@ are needed. `suggestedActions/submit` remains a separate invoke route.
 
 Construct `Activity`, `Attachment`, `CardAction` and `SuggestedActions` normally.
 `CardAction(type="Action.Submit", ...)` is supported; bypassing validation is not needed.
+`Activity.entities` contains SDK `Entity` models. Constructor input is validated,
+but appending a raw dictionary afterward bypasses that conversion and fails when
+SDK targeting reads `entity.type`. Construct `Entity(...)` before appending.
 Keep reminder/upload state in explicitly passed owners and close them from aiohttp
 cleanup, not undeclared attributes on `AgentApplication`.
 

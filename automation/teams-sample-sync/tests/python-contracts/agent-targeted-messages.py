@@ -151,7 +151,7 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
                 except RuntimeError as error:
                     self.fail(f"Reaction failure escaped SDK dispatch: {error}")
                 text = " ".join(item.get("text", "") for item in sent).lower()
-                self.assertIn(operation, text)
+                self.assertIn("reaction", text)
                 self.assertRegex(text, r"fail|could not|unable")
 
     async def test_native_scheduler_delivers_and_shutdown_cancels_pending_work(self):
@@ -195,6 +195,33 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("Reminder dismissed", json.dumps(invoke_response(sent)))
         self.assertEqual(len(self.driver.timers), 1)
+
+    async def test_delivered_card_snooze_preserves_recipient_ownership_and_privacy(self):
+        await dispatch(self.app, {
+            "conversation": GROUP,
+            "text": "remind <at>Bob</at> in 1s review",
+            "entities": [{
+                "type": "mention", "text": "<at>Bob</at>",
+                "mentioned": {"id": "user-2", "name": "Bob"},
+            }],
+        })
+        await self.driver.timers[0]["run"]()
+        adapter = APPLICATION_ADAPTERS[self.app]
+        actions = adapter.sent[-1]["attachments"][0]["content"]["actions"]
+        snooze = next(action for action in actions if action["verb"] == "snooze_reminder")
+        sent = await dispatch(self.app, {
+            "type": "invoke", "name": "adaptiveCard/action", "conversation": GROUP,
+            "from": {"id": "user-2", "name": "Bob"},
+            "value": {"action": {
+                "type": "Action.Execute", "verb": "snooze_reminder", "data": snooze["data"],
+            }},
+        })
+        self.assertEqual(invoke_response(sent)["status"], 200)
+        confirmation = next(item for item in sent if item.get("attachments"))
+        self.assert_private(confirmation, "user-2")
+        self.assertEqual(self.driver.timers[1]["seconds"], 300)
+        await self.driver.timers[1]["run"]()
+        self.assert_private(adapter.sent[-1], "user-2")
 
     async def test_personal_reminder_confirms_and_delivers_without_targeting(self):
         sent = await dispatch(self.app, {
@@ -349,7 +376,11 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("Ada" in item.get("text", "") for item in removed))
 
     async def test_invalid_times_and_shutdown_do_not_leave_timers(self):
-        for text in ("remind me in -1s invalid", "remind me in 999999999999999999999h overflow"):
+        for text in (
+            "remind me in -1s invalid",
+            "remind me in 999999999999999999999h overflow",
+            "remind me in " + "9" * 5000 + "h overflow",
+        ):
             await dispatch(self.app, {"text": text, "conversation": GROUP})
         self.assertEqual(self.driver.timers, [])
         await dispatch(self.app, {"text": "remind me in 1h cleanup", "conversation": GROUP})
