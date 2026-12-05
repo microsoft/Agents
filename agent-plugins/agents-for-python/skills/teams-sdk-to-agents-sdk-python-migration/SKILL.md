@@ -75,6 +75,14 @@ Application, extension and route construction stays identical for production and
 injected `Connections`; only external credential/HTTP operations are substituted.
 Keep SDK contexts and response serialization active in offline tests.
 
+For a repository background-work target, the frozen migration plan has a required
+**Ownership** entry: feature owner and its domain operations; one scheduled-work
+registry; card-builder module; thin typed SDK route boundary; host cleanup wiring.
+For reminders, `ReminderService` owns create/list/cancel/snooze/deliver and scheduling,
+card builders live in a cohesive module, and routes delegate to those operations.
+Complete this ownership entry as part of the migration, not merely a scheduler rename
+with business operations and parallel scheduling state left in another wrapper.
+
 Use normal SDK model constructors for activities, attachments and suggested actions.
 Keep JSON dictionaries for card content and genuinely untyped payload boundaries.
 After construction, append SDK `Entity` instances to `Activity.entities`, not raw

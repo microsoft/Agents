@@ -58,6 +58,10 @@ test fixture by introducing an otherwise unusable 503 operating mode.
 `TeamsTurnContext`; its `activity` is a `TeamsActivity`. Use
 `context.activity.is_recipient_targeted()` and `context.send_targeted_activity(...)`
 for shared-chat targeting and prompt preview. Use an ordinary send for personal chats.
+The SDK prompt-preview normalizer emits `targetedMessageInfo.messageId`, not
+`targetedMessageId`. Assert the real SDK wire shape rather than preserving a manually
+assembled field that the SDK does not emit. Pass the recipient explicitly to
+`send_targeted_activity(activity, recipient)`; inference is deprecated in 1.10.0.
 
 `app.adaptive_card.action_execute(verb)` selects `activity.value.action.verb`, passes
 the action data and serializes an `AdaptiveCardInvokeResponse`. A duplicate

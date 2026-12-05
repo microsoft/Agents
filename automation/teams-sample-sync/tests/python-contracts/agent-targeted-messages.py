@@ -312,7 +312,7 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         self.assert_private(sent[0], "user-1")
         self.assertTrue(any(
             entity.get("type") == "targetedMessageInfo"
-            and entity.get("targetedMessageId") == "incoming-activity"
+            and entity.get("messageId") == "incoming-activity"
             for entity in sent[0].get("entities", [])
         ))
 
