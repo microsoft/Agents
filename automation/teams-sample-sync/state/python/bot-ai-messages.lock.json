@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "language": "python",
+  "sample": "bot-ai-messages",
+  "upstreamCommit": "a44a4b8e6981bcdc5ea2ec13ce516d37f55f5dd6",
+  "sourceTree": "7a0dfbf11ee30e4a2261dc1fad614f6e24ef8ee2",
+  "inputDigest": "sha256:f58fc8a39febc85ce6af5b01f9dd1785e74f91440fd3ed83b39cb9aa55e41492",
+  "outputDigest": "sha256:46714d223c24f8c1e92f75bf17b1453c392fefe01615a4be16b26030b8632673",
+  "componentDigests": {
+    "sourceTree": "7a0dfbf11ee30e4a2261dc1fad614f6e24ef8ee2",
+    "target": "sha256:a20ff28ef7f820c5fdd6161f021f1d16b8e9ee02670315924ead061659a3e72a",
+    "protection": "sha256:de2fb800ca0996dc427db13832877c092d8f20c7a839925cf8533ee6adc166bd",
+    "migrationSkill": "sha256:d493df56a52c8fcce577592fde5b0f54e5413a550cf712f8de87ff6e35f57146",
+    "manifestSkill": "sha256:b918de47c7b3f38afe3f1787787fbf94b5f96507457888c7989eb5fd0d17cc29",
+    "syncSkill": "sha256:71845e5bbc8972d3ee1e5bb02add2c8b33e60dab01c244efd91c295d0611238a",
+    "canonicalSample": "sha256:724c8c01be93bda23789ebcb485d27091653a0816912c25df23653ede1ec5487",
+    "manifestAssets": "sha256:49704c1b81cc12e1fcab9dbf708c2eb23bb73747b2df7264b7696135cc0da7c2",
+    "copilot": "sha256:f2fbc365eb532e30c69edc879408480bbc1734734e1bed001820a8abdb3fb3e2",
+    "packagePolicy": "sha256:7931b8c35db771cd8a88aaeb7612e6dcc42af5f4591abea2a95db988fb176707",
+    "validator": "sha256:8987c4363759570d815929383c19265805427076aced645f4740134080d745db"
+  },
+  "status": "verified"
+}
