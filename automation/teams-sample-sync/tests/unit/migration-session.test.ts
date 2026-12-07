@@ -27,6 +27,7 @@ describe('migration session', () => {
       const planFile = path.join(output, 'migration-plan.md')
       const frozenPlan = readFileSync(planFile, 'utf8').trimEnd()
       assert.equal(frozenPlan, plan)
+      assert.match(session.prompts[0]!, /migration skill's required structure and resource ownership/)
       for (const prompt of session.prompts.slice(1)) {
         assert.ok(prompt.includes(frozenPlan), 'The exact frozen plan must accompany implementation and repair')
         assert.ok(prompt.includes(planFile), 'The implementer must be able to re-open the frozen plan')

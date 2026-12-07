@@ -195,6 +195,11 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
             'and manifest skills. Do not edit any files.',
           ].join(' '),
           [
+            "Include the migration skill's required structure and resource ownership as acceptance criteria alongside behavior.",
+            'Name the concrete owner methods, registries and module changes those requirements need;',
+            'passing behavioral checks does not excuse a structural mismatch.',
+          ].join(' '),
+          [
             "The context's minimumAgentsSdkVersion is a floor, not the version to copy;",
             'selectedAgentsSdkVersion is the resolved target for .NET; JS uses the frozen exact npm package map. Check dependencies',
             'and include upgrades needed to match the selected language policy.',
