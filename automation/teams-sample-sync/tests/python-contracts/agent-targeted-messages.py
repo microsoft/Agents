@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 from harness import (
     APPLICATION_ADAPTERS,
     HostingContracts,
+    SYNTHETIC_AUTH,
     close_application,
     dispatch,
     invoke_response,
@@ -130,6 +131,54 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         listed = await dispatch(self.app, {"text": "my-reminders"})
         self.assertEqual(listed[0]["text"], "You have no active reminders.")
 
+    async def test_cancelled_confirmations_roll_back_only_the_new_reminder(self):
+        for operation in ("create", "snooze"):
+            with self.subTest(operation=operation):
+                driver = TimerDriver()
+                app = sample_application({"schedule": driver.schedule})
+                adapter = APPLICATION_ADAPTERS[app]
+                original_send = adapter.send_activities
+                confirmation_started = asyncio.Event()
+                request = None
+
+                async def blocked_confirmation(_context, _activities):
+                    confirmation_started.set()
+                    await asyncio.Event().wait()
+
+                try:
+                    await dispatch(app, {"text": "remind me in 1h existing"})
+                    adapter.send_activities = blocked_confirmation
+                    payload = {"text": "remind me in 5m cancelled confirmation"}
+                    if operation == "snooze":
+                        payload = {
+                            "type": "invoke", "name": "adaptiveCard/action",
+                            "value": {"action": {
+                                "type": "Action.Execute", "verb": "snooze_reminder",
+                                "data": {
+                                    "snoozeMinutes": 5,
+                                    "reminderText": "cancelled confirmation",
+                                },
+                            }},
+                        }
+                    request = asyncio.create_task(dispatch(app, payload))
+                    await asyncio.wait_for(confirmation_started.wait(), timeout=5)
+                    request.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await request
+                    adapter.send_activities = original_send
+                    self.assertEqual(len(driver.timers), 2)
+                    self.assertTrue(driver.timers[1]["cancelled"])
+                    self.assertFalse(driver.timers[0]["cancelled"])
+                    listed = await dispatch(app, {"text": "my-reminders"})
+                    self.assertIn("existing", listed[0]["text"])
+                    self.assertNotIn("cancelled confirmation", listed[0]["text"])
+                finally:
+                    adapter.send_activities = original_send
+                    if request is not None:
+                        request.cancel()
+                        await asyncio.gather(request, return_exceptions=True)
+                    await close_application(app)
+
     async def test_failed_delivery_is_logged_and_is_not_silently_retried(self):
         await dispatch(self.app, {"text": "remind me in 1s one-shot delivery"})
         adapter = APPLICATION_ADAPTERS[self.app]
@@ -188,6 +237,79 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
             await close_application(app)
             self.assertTrue(all(task.done() for task in pending))
         finally:
+            await close_application(app)
+
+    async def test_shutdown_awaits_cleanup_after_public_native_cancellation(self):
+        from microsoft_agents.activity import load_configuration_from_env
+        from microsoft_agents.authentication.msal import MsalConnectionManager
+
+        app_id = SYNTHETIC_AUTH["CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID"]
+        configuration = load_configuration_from_env({
+            **SYNTHETIC_AUTH,
+            "CONNECTIONSMAP__DEFAULT__AUDIENCE": app_id,
+            "CONNECTIONSMAP__DEFAULT__SERVICEURL": "*",
+            "CONNECTIONSMAP__DEFAULT__CONNECTION": "SERVICE_CONNECTION",
+        })
+        connections = MsalConnectionManager(**configuration)
+        connections.get_default_connection().get_access_token = AsyncMock(return_value="offline-token")
+        app = sample_application(configuration=configuration, connection_manager=connections)
+        adapter = APPLICATION_ADAPTERS[app]
+        original_send = adapter.send_activities
+        delivery_started = asyncio.Event()
+        cleanup_started = asyncio.Event()
+        cleanup_finished = asyncio.Event()
+        release_cleanup = asyncio.Event()
+        close_entered = asyncio.Event()
+        closing = None
+        owned_tasks = set()
+        recipient = {"id": "28:" + app_id}
+
+        async def blocked_delivery(context, activities):
+            for activity in activities:
+                attachments = activity.attachments or []
+                if attachments and attachments[0].content["body"][0].get("text") == "Reminder":
+                    delivery_started.set()
+                    try:
+                        await asyncio.Event().wait()
+                    finally:
+                        cleanup_started.set()
+                        await release_cleanup.wait()
+                        cleanup_finished.set()
+            return await original_send(context, activities)
+
+        async def close():
+            close_entered.set()
+            await close_application(app)
+
+        try:
+            adapter.send_activities = blocked_delivery
+            before = set(asyncio.all_tasks())
+            sent = await dispatch(app, {
+                "text": "remind me in 1s cleanup lifecycle", "recipient": recipient,
+            })
+            owned_tasks = set(asyncio.all_tasks()) - before
+            self.assertTrue(owned_tasks)
+            identifier = reminder_id(sent)
+            await asyncio.wait_for(delivery_started.wait(), timeout=5)
+            await dispatch(app, {
+                "text": "cancel-reminder " + identifier, "recipient": recipient,
+            })
+            await asyncio.wait_for(cleanup_started.wait(), timeout=5)
+            closing = asyncio.create_task(close())
+            await close_entered.wait()
+            self.assertFalse(closing.done(), "Shutdown returned before cancelled delivery cleanup")
+            self.assertFalse(cleanup_finished.is_set())
+            release_cleanup.set()
+            await asyncio.wait_for(asyncio.shield(closing), timeout=5)
+            self.assertTrue(cleanup_finished.is_set())
+            self.assertTrue(all(task.done() for task in owned_tasks))
+        finally:
+            release_cleanup.set()
+            await asyncio.gather(
+                *owned_tasks,
+                *((closing,) if closing is not None else ()),
+                return_exceptions=True,
+            )
             await close_application(app)
 
     async def test_delivered_card_dismissal_acknowledges_without_rescheduling(self):

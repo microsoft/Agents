@@ -32,6 +32,10 @@ routes. Put card builders in their own cohesive module. Use one authoritative
 scheduled-handle registry rather than parallel task/cancellation sets plus a
 cancellation field on every reminder. Split feature modules before any source file
 reaches 500 physical lines; the trusted project check rejects oversized files.
+Retain native tasks in that registry until they finish, including after a public
+cancel request. `close()` must await already-cancelling delivery work and its async
+cleanup; requesting cancellation is not completion. Make cancellation idempotent
+so shutdown does not interrupt an already-running cleanup with another cancellation.
 
 ## Cards
 
@@ -118,6 +122,9 @@ Use the same confirmation/rollback policy for initial creation and snooze: faile
 confirmation leaves no newly active reminder or uncancelled timer. Delivery is one-shot,
 best-effort and in memory; log failures with exception context, remove the completed/failed
 entry and document no automatic retry. Do not introduce a durable queue for this sample.
+Rollback also runs if the confirmation task is cancelled, then cancellation propagates.
+`asyncio.CancelledError` is not caught by `except Exception`; preserve cancellation-safe
+cleanup, for example with `finally`, without cancelling an unrelated existing reminder.
 Only pending reminders appear in the active list. Remove active entries after both
 successful and failed delivery. If a snooze action names a still-pending reminder,
 validate ownership before replacing it. If its entry is gone after delivery, use the
