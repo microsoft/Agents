@@ -19,7 +19,6 @@ from microsoft_agents.hosting.core import (
     TurnState,
 )
 from microsoft_agents.hosting.core.app.proactive import Conversation
-from microsoft_agents.hosting.msteams import TeamsAgentExtension
 from microsoft_teams.api import AdaptiveCardActionMessageResponse
 
 from .message_helpers import _commands
@@ -28,6 +27,7 @@ from .reminder_cards import (
     build_delivery_card,
     build_snooze_confirmation_card,
 )
+from .reminder_formatting import format_time_span
 
 
 LOGGER = logging.getLogger(__name__)
@@ -115,48 +115,26 @@ class ReminderService:
         self._closed = False
         self._sequence = 0
         self._application: AgentApplication | None = None
-        self._teams: TeamsAgentExtension | None = None
         self._send_message: SendMessage | None = None
 
     def configure(
         self,
         application: AgentApplication,
-        teams: TeamsAgentExtension,
         send_message: SendMessage,
     ) -> None:
         if self._application is not None:
             raise RuntimeError("ReminderService is already configured.")
         self._application = application
-        self._teams = teams
         self._send_message = send_message
 
-    def _runtime(self) -> tuple[AgentApplication, TeamsAgentExtension, SendMessage]:
-        if (
-            self._application is None
-            or self._teams is None
-            or self._send_message is None
-        ):
+    def _runtime(self) -> tuple[AgentApplication, SendMessage]:
+        if self._application is None or self._send_message is None:
             raise RuntimeError("ReminderService must be configured before use.")
-        return self._application, self._teams, self._send_message
+        return self._application, self._send_message
 
     def next_identifier(self) -> str:
         self._sequence += 1
         return f"{int(self.now()) % 100000:05x}{self._sequence:04x}"
-
-    def schedule(
-        self,
-        callback: Callable[[], Awaitable[None]],
-        delay: float,
-    ) -> Callable[[], None]:
-        return self._schedule(f"scheduled-{self._sequence}", callback, delay)
-
-    def schedule_for(
-        self,
-        identifier: str,
-        callback: Callable[[], Awaitable[None]],
-        delay: float,
-    ) -> Callable[[], None]:
-        return self._schedule(identifier, callback, delay)
 
     def _schedule(
         self,
@@ -234,11 +212,15 @@ class ReminderService:
             due_time=self.now() + delay,
         )
         self.reminders[reminder.identifier] = reminder
-        self.schedule_for(
-            reminder.identifier,
-            lambda: self.deliver_reminder(reminder),
-            delay,
-        )
+        try:
+            self._schedule(
+                reminder.identifier,
+                lambda: self.deliver_reminder(reminder),
+                delay,
+            )
+        except Exception:
+            self.reminders.pop(reminder.identifier, None)
+            raise
         return reminder
 
     async def create_reminder(self, context: TurnContext, command: str) -> None:
@@ -257,10 +239,9 @@ class ReminderService:
             command, target_mention.text if target_mention else None
         )
         if parsed is None:
-            _, teams, send_message = self._runtime()
+            _, send_message = self._runtime()
             await send_message(
                 context,
-                teams,
                 text=(
                     "Could not parse time. Use `remind me in 5 minutes`.\n\n"
                     "Use `reminder-help` for usage examples."
@@ -274,18 +255,17 @@ class ReminderService:
             else None
         )
         if sender_id(activity) is None:
-            _, teams, send_message = self._runtime()
-            await send_message(context, teams, text="Could not determine your user ID.")
+            _, send_message = self._runtime()
+            await send_message(context, text="Could not determine your user ID.")
             return
 
         reminder = self._create_scheduled_reminder(
             context, parsed.text, parsed.delay, target
         )
-        _, teams, send_message = self._runtime()
+        _, send_message = self._runtime()
         try:
             await send_message(
                 context,
-                teams,
                 card=build_confirmation_card(reminder, parsed.delay),
             )
         except Exception:
@@ -294,7 +274,7 @@ class ReminderService:
             raise
 
     async def list_reminders(self, context: TurnContext) -> None:
-        _, teams, send_message = self._runtime()
+        _, send_message = self._runtime()
         user_id = sender_id(context.activity)
         own_reminders = sorted(
             (
@@ -307,7 +287,6 @@ class ReminderService:
         if not own_reminders:
             await send_message(
                 context,
-                teams,
                 text="You have no active reminders.",
                 suggested_actions=_commands(
                     user_id,
@@ -328,14 +307,13 @@ class ReminderService:
                 else reminder.target_name
             )
             remaining = reminder.due_time - self.now()
-            due = f"in {self._format_span(remaining)}" if remaining > 0 else "overdue"
+            due = f"in {format_time_span(remaining)}" if remaining > 0 else "overdue"
             lines.append(
                 f'- **{reminder.identifier}**: "{reminder.text}" '
                 f"for {recipient_name} ({due})"
             )
         await send_message(
             context,
-            teams,
             text=(
                 "**Your Active Reminders:**\n\n"
                 + "\n".join(lines)
@@ -390,21 +368,26 @@ class ReminderService:
         if raw_minutes is None:
             raw_minutes = 5
         if isinstance(raw_minutes, str) and re.fullmatch(r"\d+", raw_minutes.strip()):
-            raw_minutes = int(raw_minutes)
+            try:
+                raw_minutes = int(raw_minutes)
+            except ValueError:
+                return AdaptiveCardActionMessageResponse(
+                    value="Invalid snooze duration."
+                )
         if type(raw_minutes) is not int or not 1 <= raw_minutes <= MAX_SNOOZE_MINUTES:
             return AdaptiveCardActionMessageResponse(value="Invalid snooze duration.")
 
         original_identifier = (
             action_data.get("reminderId") if action_data else None
         )
+        original = None
         if isinstance(original_identifier, str):
             original = self.reminders.get(original_identifier)
-            if original is None:
-                return AdaptiveCardActionMessageResponse(
-                    value="Reminder not found or already completed."
-                )
             user_id = sender_id(context.activity)
-            if user_id not in (original.creator_id, original.target_id):
+            if original is not None and user_id not in (
+                original.creator_id,
+                original.target_id,
+            ):
                 return AdaptiveCardActionMessageResponse(
                     value="You can only snooze reminders you created or are assigned to you."
                 )
@@ -416,11 +399,10 @@ class ReminderService:
             raw_minutes * 60,
             context.activity.from_property,
         )
-        _, teams, send_message = self._runtime()
+        _, send_message = self._runtime()
         try:
             await send_message(
                 context,
-                teams,
                 text=f"Snoozed for {raw_minutes} minutes",
                 card=build_snooze_confirmation_card(reminder),
             )
@@ -429,7 +411,7 @@ class ReminderService:
             self._cancel_scheduled(reminder.identifier)
             raise
 
-        if isinstance(original_identifier, str):
+        if original is not None and isinstance(original_identifier, str):
             self._cancel_scheduled(original_identifier)
             self.reminders.pop(original_identifier, None)
         return AdaptiveCardActionMessageResponse(
@@ -440,14 +422,13 @@ class ReminderService:
         if reminder.identifier not in self.reminders:
             return
 
-        application, teams, send_message = self._runtime()
+        application, send_message = self._runtime()
 
         async def continue_delivery(
             context: TurnContext, _state: TurnState
         ) -> None:
             await send_message(
                 context,
-                teams,
                 card=build_delivery_card(reminder),
             )
 
@@ -459,17 +440,8 @@ class ReminderService:
             )
         except Exception:
             LOGGER.exception("Failed to deliver reminder %s", reminder.identifier)
+        finally:
             self.reminders.pop(reminder.identifier, None)
-            self._cancel_scheduled(reminder.identifier)
-
-    @staticmethod
-    def _format_span(seconds: float) -> str:
-        total = round(seconds)
-        if total >= 3600:
-            return f"{total // 3600}h {(total % 3600) // 60}m"
-        if total >= 60:
-            return f"{total // 60}m {total % 60}s"
-        return f"{total}s"
 
     async def close(self) -> None:
         if self._closed:

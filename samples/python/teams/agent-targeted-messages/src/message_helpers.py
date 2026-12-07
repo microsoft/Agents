@@ -14,42 +14,11 @@ from microsoft_agents.activity import (
     SuggestedActions,
 )
 from microsoft_agents.hosting.core import TurnContext
-from microsoft_agents.hosting.msteams import TeamsAgentExtension, TeamsTurnContext
+from microsoft_agents.hosting.msteams import TeamsTurnContext
 
 
-def is_targeted(
-    context: TurnContext,
-    application: Any,
-    teams_extension_enabled: bool,
-) -> bool:
-    if teams_extension_enabled:
-        teams_context = TeamsTurnContext(context, application)
-        return teams_context.activity.is_recipient_targeted()
-    recipient = context.activity.recipient
-    return bool(recipient and recipient.properties.get("isTargeted"))
-
-
-def _card(body: list[dict[str, Any]], actions: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "type": "AdaptiveCard",
-        "version": "1.5",
-        "body": body,
-        "actions": actions,
-    }
-
-
-def _action(title: str, verb: str, data: dict[str, Any]) -> dict[str, Any]:
-    return {"type": "Action.Execute", "title": title, "verb": verb, "data": data}
-
-
-def _format_span(seconds: float) -> str:
-    total = round(seconds)
-    if total >= 3600:
-        return f"{total // 3600}h {(total % 3600) // 60}m"
-    if total >= 60:
-        return f"{total // 60}m {total % 60}s"
-    return f"{total}s"
+def is_targeted(context: TeamsTurnContext) -> bool:
+    return context.activity.is_recipient_targeted()
 
 
 def _commands(user_id: str | None, entries: list[tuple[str, str]]) -> SuggestedActions:
@@ -63,7 +32,6 @@ def _commands(user_id: str | None, entries: list[tuple[str, str]]) -> SuggestedA
 async def send_message(
     context: TurnContext,
     application: Any,
-    teams_extension_enabled: bool,
     *,
     text: str | None = None,
     card: dict[str, Any] | None = None,
@@ -100,24 +68,9 @@ async def send_message(
         await context.send_activity(activity)
         return
 
-    if teams_extension_enabled:
-        activity.recipient = context.activity.from_property
-        teams_context = TeamsTurnContext(context, application)
-        await teams_context.send_targeted_activity(activity, activity.recipient)
-        return
-
     activity.recipient = context.activity.from_property
-    activity.entities = [
-        Entity(type="activityTreatment", treatment="targeted")
-    ]
-    if is_targeted(context, application, False) and context.activity.id:
-        activity.entities.append(
-            Entity(
-                type="targetedMessageInfo",
-                targetedMessageId=context.activity.id,
-            )
-        )
-    await context.send_activity(activity)
+    teams_context = TeamsTurnContext(context, application)
+    await teams_context.send_targeted_activity(activity, activity.recipient)
 
 
 async def send_invoke_response(

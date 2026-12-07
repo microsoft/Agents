@@ -17,7 +17,7 @@ from microsoft_agents.hosting.core import (
 )
 from microsoft_agents.hosting.core.app.proactive import ProactiveOptions
 from microsoft_agents.hosting.core.authorization import Connections
-from microsoft_agents.hosting.msteams import TeamsAgentExtension
+from microsoft_agents.hosting.msteams import TeamsAgentExtension, TeamsTurnContext
 from microsoft_teams.api import AdaptiveCardActionMessageResponse
 
 from .message_helpers import (
@@ -53,17 +53,11 @@ def create_agent(
 
     async def send_message(
         context: TurnContext,
-        _teams: TeamsAgentExtension,
         **options: Any,
     ) -> None:
-        await _send_message(
-            context,
-            application,
-            True,
-            **options,
-        )
+        await _send_message(context, application, **options)
 
-    reminders.configure(application, teams, send_message)
+    reminders.configure(application, send_message)
 
     async def show_help(context: TurnContext) -> None:
         text = (
@@ -88,7 +82,6 @@ def create_agent(
         )
         await send_message(
             context,
-            teams,
             text=text,
             suggested_actions=_commands(
                 sender_id(context.activity),
@@ -114,7 +107,6 @@ def create_agent(
         if not reaction_type:
             await send_message(
                 context,
-                teams,
                 text=f"Please specify a reaction type. Example: `{command_name} like`",
             )
             return
@@ -122,7 +114,6 @@ def create_agent(
             action = "added" if operation == "add" else "removed"
             await send_message(
                 context,
-                teams,
                 text=(
                     f"Reactions cannot be {action} via slash commands. Please use "
                     f"`{command_name}` by @mentioning the agent in a regular message."
@@ -153,7 +144,6 @@ def create_agent(
             verb = "adding" if operation == "add" else "removing"
             await send_message(
                 context,
-                teams,
                 text=f"Sorry, I could not finish {verb} that reaction.",
             )
             return
@@ -161,7 +151,6 @@ def create_agent(
         verb = "Added" if operation == "add" else "Removed"
         await send_message(
             context,
-            teams,
             text=f"{verb} a **{reaction_type}** reaction to your message!",
         )
 
@@ -181,13 +170,13 @@ def create_agent(
         elif normalized == "my-reminders":
             await reminders.list_reminders(context)
         elif from_invoke:
-            await send_message(context, teams, text=f"Executing: {command}")
+            await send_message(context, text=f"Executing: {command}")
         elif normalized.startswith("cancel-reminder"):
             identifier = re.sub(
                 r"^cancel-reminder\s*", "", command, flags=re.IGNORECASE
             ).strip()
             message = await reminders.cancel_reminder(context, identifier)
-            await send_message(context, teams, text=message)
+            await send_message(context, text=message)
         elif normalized.startswith("add-reaction"):
             await handle_reaction(
                 context, command, targeted, "add", quoted_id
@@ -199,7 +188,6 @@ def create_agent(
         else:
             await send_message(
                 context,
-                teams,
                 text="Use `reminder-help` to see available commands.",
                 suggested_actions=_commands(
                     sender_id(context.activity),
@@ -212,8 +200,8 @@ def create_agent(
                 ai_generated=True,
             )
 
-    @application.activity(ActivityTypes.message)
-    async def on_message(context: TurnContext, _state: TurnState) -> None:
+    @teams.activity(ActivityTypes.message)
+    async def on_message(context: TeamsTurnContext, _state: TurnState) -> None:
         activity = context.activity
         text = activity.text or ""
         if not text:
@@ -233,7 +221,7 @@ def create_agent(
         await route_command(
             context,
             text.strip(),
-            is_targeted(context, application, True),
+            is_targeted(context),
             quoted_id,
         )
 
@@ -251,7 +239,7 @@ def create_agent(
                 from_invoke=True,
             )
         else:
-            await send_message(context, teams, text="No command specified.")
+            await send_message(context, text="No command specified.")
         await send_invoke_response(context)
 
     @application.adaptive_card.action_execute("cancel_reminder")
@@ -288,9 +276,9 @@ def create_agent(
     ) -> AdaptiveCardActionMessageResponse:
         return await reminders.snooze_reminder(context, action_data)
 
-    @application.activity("messageReaction")
+    @teams.activity("messageReaction")
     async def on_reaction_event(
-        context: TurnContext, _state: TurnState
+        context: TeamsTurnContext, _state: TurnState
     ) -> None:
         sender = context.activity.from_property
         sender_name = sender.name if sender and sender.name else "Someone"
@@ -303,7 +291,6 @@ def create_agent(
             )
             await send_message(
                 context,
-                teams,
                 text=f"Thanks for the **{item.type}** reaction, {name}!",
             )
         for item in context.activity.reactions_removed or []:
@@ -315,7 +302,6 @@ def create_agent(
             )
             await send_message(
                 context,
-                teams,
                 text=f"Noted! {name} removed their **{item.type}** reaction.",
             )
 

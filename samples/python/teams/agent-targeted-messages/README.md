@@ -1,6 +1,6 @@
 # Targeted Messages Agent
 
-This Python sample demonstrates targeted messaging in Microsoft Teams. It creates private reminders in channels and group chats, proactively delivers them only to the intended recipient, and provides Adaptive Card actions for cancellation, snoozing, and dismissal. Reactions can be added or removed from regular messages.
+This Python sample demonstrates targeted messaging in Microsoft Teams. In shared conversations, reminder confirmations, deliveries, lists, and snooze confirmations are private targeted messages visible only to their recipient; personal chats use normal replies. It also provides Adaptive Card actions for cancellation, snoozing, and dismissal, and supports adding or removing reactions on regular messages.
 
 ## Requirements
 

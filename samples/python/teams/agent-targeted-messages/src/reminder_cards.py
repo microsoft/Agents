@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .reminder_formatting import format_time_span
+
 if TYPE_CHECKING:
     from .reminders import Reminder
 
@@ -23,15 +25,6 @@ def _card(body: list[dict[str, Any]], actions: list[dict[str, Any]]) -> dict[str
 
 def _action(title: str, verb: str, data: dict[str, Any]) -> dict[str, Any]:
     return {"type": "Action.Execute", "title": title, "verb": verb, "data": data}
-
-
-def _format_span(seconds: float) -> str:
-    total = round(seconds)
-    if total >= 3600:
-        return f"{total // 3600}h {(total % 3600) // 60}m"
-    if total >= 60:
-        return f"{total // 60}m {total % 60}s"
-    return f"{total}s"
 
 
 def build_confirmation_card(reminder: Reminder, delay: int) -> dict[str, Any]:
@@ -54,7 +47,7 @@ def build_confirmation_card(reminder: Reminder, delay: int) -> dict[str, Any]:
                 "facts": [
                     {"title": "Reminder:", "value": reminder.text},
                     {"title": "For:", "value": recipient_name},
-                    {"title": "In:", "value": _format_span(delay)},
+                    {"title": "In:", "value": format_time_span(delay)},
                     {"title": "ID:", "value": reminder.identifier},
                 ],
             },
