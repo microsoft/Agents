@@ -40,6 +40,10 @@ selected samples publish as one coordinated set: if any migration fails, no hand
 Planning fetches `upstream.ref` from `config/targets.yml` into a bare Git repository, so no upstream
 code is checked out in the planning job. Migration jobs use the exact commit selected by the plan.
 A sample's deadline aborts Copilot and cancels validation processes.
+Python has a 60-minute per-sample deadline; .NET and JavaScript/TypeScript retain
+30 minutes. Python dependency commands are bounded at 10 minutes each, with
+20 minutes for the enclosing resolution-and-installation operation. These budgets
+do not change package-source, TLS, hash, write-confinement, or full-validation requirements.
 
 For each changed sample, one persistent Copilot implementation session first creates a Markdown
 migration plan without write permission. The coordinator saves and hashes that plan. The same

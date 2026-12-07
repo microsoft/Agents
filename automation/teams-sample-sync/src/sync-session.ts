@@ -119,7 +119,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
       options.session.abort().catch(() => {})
       rejectDeadline(new SyncError('Per-sample migration deadline exceeded'))
     },
-    options.deadlineMs ?? 30 * 60_000
+    options.deadlineMs ?? (options.language === 'python' ? 60 : 30) * 60_000
   )
   const bounded = <T>(work: Promise<T>): Promise<T> => Promise.race([work, deadline])
   const completedSelfAudit = async (value: string, frozenPlan: string): Promise<{

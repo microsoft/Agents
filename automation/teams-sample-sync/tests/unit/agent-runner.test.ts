@@ -127,13 +127,15 @@ describe('Copilot agent runner', () => {
     const repo = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-runner-'))
     const handlers = new Map<string, (event: unknown) => void>()
     const status: string[] = []
+    let requestTimeout: number | undefined
     const session = {
       on: (name: string, handler: (event: unknown) => void) => {
         handlers.set(name, handler)
 
         return () => {}
       },
-      sendAndWait: async () => {
+      sendAndWait: async (_message: unknown, timeoutMs?: number) => {
+        requestTimeout = timeoutMs
         handlers.get('assistant.message')?.({ data: { content: 'I am inspecting files.' } })
         handlers.get('assistant.message')?.({ data: { content: '## Migration plan\n- Ready' } })
 
@@ -174,6 +176,7 @@ describe('Copilot agent runner', () => {
       const active = await runner.open()
 
       assert.equal(await active.send('Plan', 'Planning migration'), '## Migration plan\n- Ready')
+      assert.equal(requestTimeout, 60 * 60_000, 'SDK requests must not preempt the Python migration budget')
       assert.equal(readFileSync(logFile, 'utf8'), 'I am inspecting files.\n\n## Migration plan\n- Ready')
       assert.deepEqual(status, ['[Copilot] Planning migration...\n', '[Copilot] Planning migration complete.\n'])
       handlers.get('tool.execution_start')?.({

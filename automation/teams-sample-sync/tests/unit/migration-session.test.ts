@@ -7,6 +7,49 @@ import { assertOutcomeMatchesSampleChanges, runMigrationSession } from '../../sr
 import { FakeSession, validation } from '../fixtures/migration-session.js'
 
 describe('migration session', () => {
+  for (const language of ['dotnet', 'js', 'python'] as const) {
+    it(`keeps the ${language} migration deadline bounded at its language budget`, async (context) => {
+      const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
+      const session = new FakeSession([])
+      let aborted = false
+      session.send = async () => new Promise<string>(() => {})
+      session.abort = async () => {
+        aborted = true
+      }
+      context.mock.timers.enable({ apis: ['setTimeout'] })
+      const failure = assert.rejects(runMigrationSession({
+        language,
+        sample: 'sample-a',
+        contextFile: '.sync/context/sync-context.json',
+        output,
+        session,
+        validate: async () => validation(true, 'unused'),
+      }), /Per-sample migration deadline exceeded/)
+      try {
+        context.mock.timers.tick(30 * 60_000 - 1)
+        assert.equal(aborted, false)
+        if (language === 'python') {
+          context.mock.timers.tick(1)
+          assert.equal(aborted, false, 'Python dependency work may outlast the other language budget')
+          context.mock.timers.tick(30 * 60_000)
+        } else {
+          context.mock.timers.tick(1)
+        }
+        await failure
+        assert.equal(aborted, true)
+        assert.equal(session.writable, false)
+      } finally {
+        context.mock.timers.tick(60 * 60_000)
+        await failure
+        context.mock.timers.reset()
+        rmSync(output, {
+          recursive: true,
+          force: true
+        })
+      }
+    })
+  }
+
   it('carries the exact saved plan into implementation and deterministic repair', async () => {
     const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
     const plan = '## Migration plan\n1. Consolidate the reminder owner and scheduled handles.\n2. Extract card builders.'

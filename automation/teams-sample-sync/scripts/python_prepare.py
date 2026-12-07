@@ -43,7 +43,7 @@ def run(command, cwd):
     retained = {key.casefold() for key in retained}
     environment = {key: value for key, value in os.environ.items() if key.casefold() in retained}
     subprocess.run(
-        command, cwd=cwd, env=environment, check=True, timeout=180,
+        command, cwd=cwd, env=environment, check=True, timeout=600,
         stdin=subprocess.DEVNULL,
     )
 
