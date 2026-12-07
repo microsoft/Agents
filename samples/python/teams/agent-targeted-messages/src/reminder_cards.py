@@ -115,9 +115,26 @@ def build_delivery_card(reminder: Reminder) -> dict[str, Any]:
     )
 
 
-def build_snooze_confirmation_card(reminder: Reminder) -> dict[str, Any]:
+def build_snooze_confirmation_card(
+    reminder: Reminder, snooze_minutes: int
+) -> dict[str, Any]:
     return _card(
-        [{"type": "TextBlock", "text": reminder.text, "wrap": True}],
+        [
+            {
+                "type": "TextBlock",
+                "text": "Snoozed!",
+                "weight": "Bolder",
+                "size": "Medium",
+                "color": "Accent",
+            },
+            {"type": "TextBlock", "text": reminder.text, "wrap": True},
+            {
+                "type": "TextBlock",
+                "text": f"Will remind you again in {snooze_minutes} minutes.",
+                "size": "Small",
+                "isSubtle": True,
+            },
+        ],
         [
             _action(
                 "Cancel",

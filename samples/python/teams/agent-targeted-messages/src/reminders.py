@@ -168,17 +168,21 @@ class ReminderService:
         task = asyncio.create_task(run_scheduled_callback())
 
         def cancel_task() -> None:
-            task.cancel()
-            self._scheduled.pop(key, None)
+            if not task.done() and not task.cancelling():
+                task.cancel()
 
         self._scheduled[key] = (cancel_task, task)
         task.add_done_callback(lambda _task: self._scheduled.pop(key, None))
         return cancel_task
 
     def _cancel_scheduled(self, identifier: str) -> None:
-        scheduled = self._scheduled.pop(identifier, None)
+        scheduled = self._scheduled.get(identifier)
         if scheduled is not None:
             scheduled[0]()
+
+    def _rollback_reminder(self, reminder: Reminder) -> None:
+        self.reminders.pop(reminder.identifier, None)
+        self._cancel_scheduled(reminder.identifier)
 
     def _create_scheduled_reminder(
         self,
@@ -268,9 +272,8 @@ class ReminderService:
                 context,
                 card=build_confirmation_card(reminder, parsed.delay),
             )
-        except Exception:
-            self.reminders.pop(reminder.identifier, None)
-            self._cancel_scheduled(reminder.identifier)
+        except BaseException:
+            self._rollback_reminder(reminder)
             raise
 
     async def list_reminders(self, context: TurnContext) -> None:
@@ -404,11 +407,10 @@ class ReminderService:
             await send_message(
                 context,
                 text=f"Snoozed for {raw_minutes} minutes",
-                card=build_snooze_confirmation_card(reminder),
+                card=build_snooze_confirmation_card(reminder, raw_minutes),
             )
-        except Exception:
-            self.reminders.pop(reminder.identifier, None)
-            self._cancel_scheduled(reminder.identifier)
+        except BaseException:
+            self._rollback_reminder(reminder)
             raise
 
         if original is not None and isinstance(original_identifier, str):
@@ -449,7 +451,6 @@ class ReminderService:
         self._closed = True
 
         scheduled = tuple(self._scheduled.values())
-        self._scheduled.clear()
         tasks = []
         for cancel, task in scheduled:
             cancel()
@@ -457,4 +458,5 @@ class ReminderService:
                 tasks.append(task)
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        self._scheduled.clear()
         self.reminders.clear()
