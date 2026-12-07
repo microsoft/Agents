@@ -76,19 +76,22 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.driver.timers[0]["seconds"], 2592000)
 
     async def test_snooze_uses_the_same_positive_thirty_day_limit(self):
-        for minutes in (0, -1, 43201, True):
+        for minutes in (0, -1, 43201, True, "9" * 5000):
             with self.subTest(minutes=minutes):
-                sent = await dispatch(self.app, {
-                    "type": "invoke", "name": "adaptiveCard/action",
-                    "value": {"action": {
-                        "type": "Action.Execute", "verb": "snooze_reminder",
-                        "data": {
-                            "action": "snooze_reminder",
-                            "snoozeMinutes": minutes,
-                            "reminderText": "invalid",
-                        },
-                    }},
-                })
+                try:
+                    sent = await dispatch(self.app, {
+                        "type": "invoke", "name": "adaptiveCard/action",
+                        "value": {"action": {
+                            "type": "Action.Execute", "verb": "snooze_reminder",
+                            "data": {
+                                "action": "snooze_reminder",
+                                "snoozeMinutes": minutes,
+                                "reminderText": "invalid",
+                            },
+                        }},
+                    })
+                except ValueError as error:
+                    self.fail(f"Invalid snooze duration escaped SDK dispatch: {error}")
                 self.assertIn("Invalid snooze duration", json.dumps(invoke_response(sent)))
                 self.assertEqual(self.driver.timers, [])
         await dispatch(self.app, {
@@ -139,6 +142,12 @@ class TargetedContracts(unittest.IsolatedAsyncioTestCase):
             adapter.send_activities = original_send
         self.assertTrue(any(record.exc_info for record in observed.records))
         self.assertEqual(len(self.driver.timers), 1)
+        listed = await dispatch(self.app, {"text": "my-reminders"})
+        self.assertEqual(listed[0]["text"], "You have no active reminders.")
+
+    async def test_completed_delivery_is_not_reported_as_an_active_reminder(self):
+        await dispatch(self.app, {"text": "remind me in 1s completed delivery"})
+        await self.driver.timers[0]["run"]()
         listed = await dispatch(self.app, {"text": "my-reminders"})
         self.assertEqual(listed[0]["text"], "You have no active reminders.")
 

@@ -110,11 +110,19 @@ The approved repository policy is `0 < delay <= 2_592_000` seconds (30 days) for
 reminders and snooze; snooze minutes must be a positive integer no greater than 43_200.
 Reject zero, booleans, invalid and overflowing values without scheduling. Remove only
 the matched scheduling expression, preserving later time expressions in the description.
+Bound or catch numeric-string conversion failures for creation and snooze, including
+strings beyond CPython's integer-conversion limit; do not raise the interpreter's
+global limit to accommodate an invalid reminder duration.
 
 Use the same confirmation/rollback policy for initial creation and snooze: failed
 confirmation leaves no newly active reminder or uncancelled timer. Delivery is one-shot,
 best-effort and in memory; log failures with exception context, remove the completed/failed
 entry and document no automatic retry. Do not introduce a durable queue for this sample.
+Only pending reminders appear in the active list. Remove active entries after both
+successful and failed delivery. If a snooze action names a still-pending reminder,
+validate ownership before replacing it. If its entry is gone after delivery, use the
+delivered card's text and duration to create a new reminder for the invoking user;
+keeping a delivered reminder active is not needed for card actions.
 
 Preserve normal sends in personal chats and private targeted sends in shared conversations,
 including ordinary mention replies. Keep quoted-message/reply/current-message reaction

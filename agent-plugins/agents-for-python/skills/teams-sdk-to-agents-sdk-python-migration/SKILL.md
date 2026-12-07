@@ -83,6 +83,9 @@ methods and owns scheduling,
 card builders live in a cohesive module, and routes delegate to those operations.
 Complete this ownership entry as part of the migration, not merely a scheduler rename
 with business operations and parallel scheduling state left in another wrapper.
+For repository targets, finish the refactor by removing unused legacy scheduling
+wrappers, duplicate card/formatting builders, and SDK-disabling helper flags. Keep one
+SDK-backed send path and update its directly dependent call sites.
 
 Use normal SDK model constructors for activities, attachments and suggested actions.
 Keep JSON dictionaries for card content and genuinely untyped payload boundaries.
