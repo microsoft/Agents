@@ -122,7 +122,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
     options.deadlineMs ?? 30 * 60_000
   )
   const bounded = <T>(work: Promise<T>): Promise<T> => Promise.race([work, deadline])
-  const completedSelfAudit = async (value: string): Promise<{
+  const completedSelfAudit = async (value: string, frozenPlan: string): Promise<{
     selfAudit: string
     outcome: MigrationOutcome
   }> => {
@@ -139,13 +139,14 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
       selfAudit = await bounded(
         options.session.send(
           [
+            frozenPlan,
             'Continue autonomously from your previous response. Do not ask for confirmation.',
             'If implementation or verification remains, finish it now using the frozen plan and the available skills',
             'and validation tool; if it is already complete, do not alter files.',
             'Return the terminal Markdown response headed exactly "## Self-audit", followed by "Outcome: changed"',
             'or "Outcome: no changes required" on its own line, a one-sentence "Summary:" of concrete',
             'changes, the plan reconciliation, and validation status.',
-          ].join(' '),
+          ].join('\n'),
           'Continuing migration implementation'
         )
       )
@@ -165,12 +166,13 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
     selfAudit = await bounded(
       options.session.send(
         [
+          frozenPlan,
           'Format only: reissue your previous completed implementation result as a terminal Markdown response',
           'headed exactly "## Self-audit". On its own next line write exactly either "Outcome: changed" or',
           '"Outcome: no changes required", then preserve the audit details and validation status from your',
           'previous response. Include a one-sentence "Summary:" of concrete changes. Do not inspect files,',
           'invoke tools, edit files, or perform additional work.',
-        ].join(' '),
+        ].join('\n'),
         'Repairing self-audit format'
       )
     )
@@ -250,12 +252,20 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
     }
 
     const planHash = hash(plan)
-    writeFileSync(path.join(options.output, 'migration-plan.md'), `${plan}\n`, 'utf8')
+    const planFile = path.join(options.output, 'migration-plan.md')
+    writeFileSync(planFile, `${plan}\n`, 'utf8')
+    const frozenPlan = [
+      `Frozen migration plan ${planHash}, saved at ${planFile}:`,
+      plan,
+      'Use this complete plan as the implementation and audit checklist. Account for every required destination',
+      'change against the final files, including structural changes even when behavioral checks already pass.',
+    ].join('\n')
     options.session.setWriteAccess(true)
     let selfAudit = await bounded(
       options.session.send(
         [
           `Implement the frozen migration plan ${planHash}. Proceed autonomously; do not ask for confirmation.`,
+          frozenPlan,
           [
             'Use both skills, edit only the selected sample, and use validate_sample while working. Do not revise the plan.',
             'Use selectedAgentsSdkVersion from the source context for Agents SDK package references;',
@@ -275,7 +285,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
         'Implementing frozen migration plan'
       )
     )
-    let formatted = await completedSelfAudit(selfAudit)
+    let formatted = await completedSelfAudit(selfAudit, frozenPlan)
     selfAudit = formatted.selfAudit
     let outcome = formatted.outcome
     let validation = await bounded(options.validate())
@@ -290,6 +300,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
         options.session.send(
           [
             `The frozen plan ${planHash} remains unchanged. Proceed autonomously; do not ask for confirmation.`,
+            frozenPlan,
             'Repair these deterministic validation failures in the selected sample; do not explain away a semantic mismatch.',
             'Re-open the affected files, make the required correction, run full validation, then return a terminal',
             'Markdown response headed "## Self-audit" with "Outcome: changed" or "Outcome: no changes required"',
@@ -299,7 +310,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
           'Repairing validation failures'
         )
       )
-      formatted = await completedSelfAudit(selfAudit)
+      formatted = await completedSelfAudit(selfAudit, frozenPlan)
       selfAudit = formatted.selfAudit
       outcome = formatted.outcome
       validation = await bounded(options.validate())
@@ -322,6 +333,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
           options.session.send(
             [
               `The frozen plan ${planHash} remains unchanged.`,
+              frozenPlan,
               `Your self-audit says "${outcome}", but the selected sample's actual changed files are: ${JSON.stringify(changes)}.`,
               `Actual Git diff against the base commit:\n${diffEvidence}`,
               'Reconcile the frozen plan with the base commit and final files. If an edit is valid, retain it and',
@@ -333,7 +345,7 @@ export async function runMigrationSession (options: MigrationSessionOptions): Pr
             'Reconciling migration outcome'
           )
         )
-        formatted = await completedSelfAudit(selfAudit)
+        formatted = await completedSelfAudit(selfAudit, frozenPlan)
         selfAudit = formatted.selfAudit
         outcome = formatted.outcome
         validation = await bounded(options.validate())
