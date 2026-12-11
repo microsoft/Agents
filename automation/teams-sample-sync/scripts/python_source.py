@@ -62,6 +62,15 @@ class CapabilityInspector(ast.NodeVisitor):
     def visit_Assign(self, node):
         value = node.value
         binding = self.expression(value)
+        if isinstance(value, ast.IfExp) and any(
+            isinstance(branch, ast.Call)
+            and self.expression(branch.func) == "microsoft_agents.hosting.msteams.TeamsAgentExtension"
+            for branch in (value.body, value.orelse)
+        ):
+            self.facts["errors"].append(
+                f"Conditional SDK extension construction is unsupported in {self.file}:{node.lineno}; "
+                "use the same SDK routes with production and injected connections"
+            )
         if isinstance(value, ast.Call):
             constructor = self.expression(value.func)
             if constructor == "microsoft_agents.hosting.core.AgentApplication":
@@ -149,6 +158,11 @@ def inspect_file(file: Path, root: Path) -> dict:
     tree = ast.parse(content, filename=str(file))
     inspector = CapabilityInspector(file.relative_to(root).as_posix())
     inspector.visit(tree)
+    if len(content.splitlines()) >= 500:
+        inspector.facts["errors"].append(
+            f"Split {file.relative_to(root).as_posix()} into cohesive feature modules; "
+            "Python sample source files must have fewer than 500 physical lines"
+        )
     imports = []
     calls = []
     decorators = []

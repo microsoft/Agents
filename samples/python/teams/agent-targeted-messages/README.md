@@ -1,6 +1,6 @@
 # Targeted Messages Agent
 
-This Python sample demonstrates targeted messaging in Microsoft Teams. It creates private reminders in channels and group chats, delivers them only to the intended recipient, and provides reminder cards for cancellation, snoozing, and dismissal. Reactions can be added or removed from regular messages.
+This Python sample demonstrates targeted messaging in Microsoft Teams. In shared conversations, reminder confirmations, deliveries, lists, and snooze confirmations are private targeted messages visible only to their recipient; personal chats use normal replies. It also provides Adaptive Card actions for cancellation, snoozing, and dismissal, and supports adding or removing reactions on regular messages.
 
 ## Requirements
 
@@ -78,4 +78,6 @@ The lock file is resolved for Python 3.11.14 on Linux. Other operating systems r
 | Slash | `my-reminders` | List active reminders created by or assigned to you. |
 | Slash or mention | `reminder-help` | Show help and suggested actions. |
 
-Card actions let the recipient cancel, dismiss, or snooze a delivered reminder. Reminders are held in memory and are lost when the process restarts.
+Reminder delays accept seconds (`30 seconds`, `30 secs`, `30s`), minutes (`5 minutes`, `5 mins`, `5m`), or hours (`1 hour`, `2 hrs`, `1h`), up to 30 days. Card actions let the recipient cancel, dismiss, or snooze a delivered reminder. The agent acknowledges reaction additions and removals, including reactions people add or remove on messages; reaction commands cannot run from slash-command messages.
+
+Reminders are held in memory and are lost when the process restarts. Delivery is best-effort; failed deliveries are logged and are not retried automatically.

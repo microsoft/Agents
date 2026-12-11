@@ -19,7 +19,7 @@
   },
   "description": {
     "short": "Targeted reminder agent for Microsoft Teams.",
-    "full": "A Microsoft 365 Agents SDK sample that sends private targeted reminders in Teams, with reminder cards and reactions."
+    "full": "A Microsoft 365 Agents SDK sample that proactively sends private targeted reminders in Teams, with Adaptive Card actions for cancellation, snoozing, and dismissal, plus reactions."
   },
   "accentColor": "#FFFFFF",
   "bots": [

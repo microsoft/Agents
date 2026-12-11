@@ -25,25 +25,11 @@ async def readiness(_request: web.Request) -> web.Response:
     return web.Response(text="Ready")
 
 
-async def messages_unconfigured(_request: web.Request) -> web.Response:
-    raise web.HTTPServiceUnavailable(text="Agent connection settings are not configured.")
-
-
 def create_web_app() -> web.Application:
     app = web.Application()
     app.router.add_get("/", readiness)
 
     configuration = load_configuration_from_env(environ)
-    connections = configuration.get("CONNECTIONS", {})
-    has_connection_settings = any(
-        any(connection.get("SETTINGS", {}).values())
-        for connection in connections.values()
-    )
-    if not has_connection_settings:
-        # Readiness is available before credentials are provisioned.
-        app.router.add_post("/api/messages", messages_unconfigured)
-        return app
-
     connection_manager = MsalConnectionManager(**configuration)
     auth_configuration = connection_manager.get_default_connection_configuration()
     if auth_configuration.AUTH_TYPE == AuthTypes.client_secret and not (

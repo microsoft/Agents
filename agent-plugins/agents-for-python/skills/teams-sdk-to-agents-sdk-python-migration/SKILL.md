@@ -1,14 +1,24 @@
 ---
 name: teams-sdk-to-agents-sdk-python-migration
-description: Migrate Python Microsoft Teams SDK application runtimes to Microsoft 365 Agents SDK while preserving Teams routing, invokes, proactive delivery, and sample behavior. Use for Teams SDK migrations and automated sample synchronization, not generic Python development.
+description: Use when migrating a Python Microsoft Teams SDK application to Microsoft 365 Agents SDK, including automated Teams sample synchronization, Teams invokes, targeted messages, and proactive delivery.
 ---
 
 # Teams SDK to Agents SDK for Python
 
 Inventory handlers, precedence, payloads, response envelopes, state, external calls,
-configuration, static pages, and manifests before editing. Preserve observable behavior.
+configuration, static pages, and manifests before editing. Preserve observable behavior,
+including failure responses, authentication, storage and external service backends.
+Distinguish inherited defects from port regressions; apply caller-approved corrections
+instead of mechanically copying another language's limitations.
 Use agent terminology for the migrated runtime while retaining platform names such as
 Azure Bot and protocol keys such as `botId`. Honor read-only requests.
+
+Choose the behavior source before using a sample recipe:
+
+| Caller | Required policy source |
+| --- | --- |
+| Customer application | Inventory its authentication, storage, backend, retry and delivery-failure policies; retain them and apply only explicit caller changes. Unspecified policy is an inventory prerequisite, not a repository default. |
+| Configured repository synchronization target | Apply the selected target's protected interfaces and approved policies in `references/behaviors.md`. |
 
 ## Runtime and packages
 
@@ -32,64 +42,66 @@ Do not substitute the older similarly named hosting-teams distribution.
 
 ## Application construction and hosting
 
-For the 1.9.0 selection, first read [released API pitfalls](references/sdk-1.9.md).
+For 1.9.x and 1.10.0, first read [released API pitfalls](references/sdk-1.9.md).
 It records the constructor, injection, readiness, invoke and Graph failures found by real
 synchronization contracts, with source locations inside the released distributions.
 Do not guess repository directory layouts or release-tag URLs as substitutes for those APIs.
 
-Read the maintained Python reference configured by `canonicalSample` for layout and environment
-settings. Follow the selected SDK's hosting guidance when the reference uses older APIs.
-Preserve authentication models and keep secrets in environment settings.
+Read the maintained `canonicalSample` and the selected release's API notes. The host
+loads dotenv/configuration once, constructs the connection manager and adapter, and
+passes SDK configuration directly into a small application factory. Imports define
+factories and handlers; an explicit entry point starts the server.
 
-Expose `create_agent(configuration, connection_manager)` returning an AgentApplication.
-Load the environment once in startup with `load_configuration_from_env`. Pass that SDK
-configuration and the connection manager directly to the factory. Name sample-specific
-service overrides as keyword-only arguments so the protected contracts can use offline services.
-Keep state inside each application instance. Put startup behind an explicit entry point so
-imports do not bind ports, create timers, or start network work.
+Use SDK-owned typed connection settings. Construct `MsalConnectionManager` and obtain
+its default configuration during startup so a missing service connection fails there.
+Validate required fields through that typed configuration when the SDK leaves partial
+settings unchecked. Preserve the chosen authentication model.
 
-Construct the CloudAdapter in the HTTP host and pass it directly to `start_agent_process`.
-For background uploads and reminders, capture the incoming turn's adapter and use its
-continuation API after the turn ends. Track pending work and clean it up at shutdown.
-Dialog samples also accept an `endpoint` override for local protected checks. The released
-task-module selectors read `activity.value.data.verb`; preserve source action identifiers
-such as `adaptive_card`, `custom_form`, and `multi_step_form` in that field, and carry form
-values alongside the verb. Serve the source's `/customform` route and keep fallbackUrl aligned.
-Message-extension samples accept an async `search(query)` override; the default
-implementation performs the real Wikipedia request. Keep SDK query dispatch and response
-serialization active when injecting the external search service. Register an explicit
-unknown-command fallback that returns the no-results envelope.
-Keep the default helper as `src.wikipedia.search_wikipedia(query)` using `httpx`.
-Validate JSON root/query/search shapes and handle HTTP/JSON failures by returning
-an empty list, preserving upstream's no-results behavior. Protected tests exercise
-the real helper through an HTTPX mock transport, alongside injected route tests.
-Attachment samples accept async `download(url)` and `upload(url, content)` overrides.
-Keep default HTTP helpers in `src/files.py` as async `download_attachment(url)` and
-`upload_to_onedrive(url, content)`. Preserve byte content, Content-Type, Content-Length,
-Content-Range and failure status handling; protected checks exercise actual local HTTP.
-Expose `await app.wait_for_uploads()` to drain tracked background work in local contracts;
-normal server shutdown must drain or cancel that same work. Transfer failures must be handled
-and cleared rather than escaping as unobserved background-task exceptions.
-Meeting samples accept async `meeting_info(context, id)`, `transcript(context, resource, user)`
-and `wait(seconds)` overrides. Preserve a 30-second initial transcript delay followed by
-10-second retries, with three attempts. Use ordinary async sleep by default; injected waits
-make protected routing checks deterministic. Keep default Graph transport separately testable.
-Keep `get_meeting_transcript(graph_client, resource_id, user_id)` and `parse_vtt(text)` in
-`src/transcripts.py`. The transcript helper must select the newest metadata entry and retrieve
-its content with Accept: text/vtt through the beta users/onlineMeetings/transcripts route.
-Verify generated Graph request URLs, including their base URL, against the installed Graph
-and Kiota versions; passing the right resource IDs is not sufficient if the builder emits
-a relative or incorrectly versioned URL.
-Targeted-message samples accept `now()` in seconds, `schedule(async_callback, seconds)`
-returning a cancellation callable, and async `reaction(context, operation, message_id, type)`.
-The default scheduler uses asyncio and tracks cancellation. Expose idempotent
-`await app.close_background_tasks()` for server shutdown and protected test cleanup.
+Keep `CloudAdapter` in the host and pass it directly to `start_agent_process`.
+For aiohttp, set `app["agent_configuration"]` to the typed default configuration,
+JWT-protect `POST /api/messages`, and register readiness and dialog pages separately.
+Use normal `web.run_app` lifecycle handling. A credential-free test fixture is not a
+requirement for a production host that only returns message-route 503. Supply synthetic
+configuration to offline readiness checks. If the caller explicitly requires an
+anonymous/liveness mode, preserve the supported SDK mechanism and describe it accurately.
 
-For aiohttp, set `app["agent_configuration"]` from the default service connection and
-apply `jwt_authorization_decorator` to `POST /api/messages`. Register `GET /` as a public
-readiness route. When connection settings are absent, keep public routes available and
-return 503 from the message route. Report incomplete connection settings during startup.
-Serve custom dialog pages at the URLs returned by dialog handlers.
+Give each background feature one small owner with explicit task ownership and cleanup.
+The host constructs that owner, passes it to the factory as a named service, and calls
+its idempotent `close()` from aiohttp cleanup. Keep domain operations and card builders
+separate from thin SDK routes. A service owning reminders or uploads is not a generic
+dependency container, and its lifecycle does not belong on dynamically added SDK
+application attributes.
+Application, extension and route construction stays identical for production and
+injected `Connections`; only external credential/HTTP operations are substituted.
+Keep SDK contexts and response serialization active in offline tests.
+
+For a repository background-work target, the frozen migration plan has a required
+**Ownership** entry: feature owner and its domain operations; one scheduled-work
+registry; card-builder module; thin typed SDK route boundary; host cleanup wiring.
+For reminders, `ReminderService` implements create/list/cancel/snooze/deliver as its own
+methods and owns scheduling,
+card builders live in a cohesive module, and routes delegate to those operations.
+Complete this ownership entry as part of the migration, not merely a scheduler rename
+with business operations and parallel scheduling state left in another wrapper.
+For repository targets, finish the refactor by removing unused legacy scheduling
+wrappers, duplicate card/formatting builders, and SDK-disabling helper flags. Keep one
+SDK-backed send path and update its directly dependent call sites.
+
+Use normal SDK model constructors for activities, attachments and suggested actions.
+Keep JSON dictionaries for card content and genuinely untyped payload boundaries.
+After construction, append SDK `Entity` instances to `Activity.entities`, not raw
+dictionaries: mutating that list bypasses constructor validation and SDK targeting
+expects each entry to expose typed entity fields.
+Capture SDK `Conversation`/reference data, filtered authentication claims and the
+incoming adapter for background work, not a completed `TurnContext`. Prefer the released
+proactive API with an explicit adapter. A channel recipient such as `28:<GUID>` is not
+the application-registration ID; preserve channel identity and authentication identity
+separately. Verify real connection selection, not only an in-memory continuation.
+
+For repository synchronization, read [sample contracts and behavior](references/behaviors.md)
+for the seven targets' factory/service interfaces and approved reminder policy.
+Those helper names, Wikipedia/OneDrive implementations and repository policies do not
+replace a customer's existing interfaces, backend or delivery semantics.
 
 Canonical inputs are fingerprinted synchronization inputs. Copy needed hosting code only
 into the selected sample. Report missing/incompatible canonical helpers as prerequisites;
@@ -103,20 +115,27 @@ Inspect the installed wheel for the selected release before using signatures or 
 
 | Behavior | Python surface to inspect |
 | --- | --- |
-| Messages and activity fallback | `app.message`, `app.activity`, or Teams extension wrappers |
+| Teams-aware messages and activities | `teams.message`, `teams.activity`, typed `TeamsTurnContext` |
 | Compose search | `teams.message_extensions.query(command_id)` |
 | Link unfurl | `teams.message_extensions.query_link` |
 | Dialog fetch and submit | `teams.task_modules.fetch`, `teams.task_modules.submit` |
-| Adaptive Card execute | `app.adaptive_card` action registration, verified against the selected wheel |
+| Adaptive Card execute | `app.adaptive_card.action_execute(verb)` and typed response models |
 | Feedback submission / feedback dialog | `app.invoke('message/submitAction')` / `app.invoke('message/fetchTask')` |
 | File consent | `teams.file_consent.accept`, `teams.file_consent.decline` |
 | Meeting events | `teams.meetings.start`, `end`, `participants_join`, `participants_leave` |
 | Teams API transport | `teams.get_teams_api_client(context)` |
 | Graph transport | extension Graph client helpers, preserving delegated/app-only intent |
+| Targeted delivery and prompt preview | `TeamsTurnContext.send_targeted_activity`, `TeamsActivity.is_recipient_targeted` |
+| Proactive delivery | `Conversation.from_turn_context`, `ProactiveOptions`, `app.proactive` with an explicit adapter |
 
 Use explicit import aliases, application/extension construction, and literal or constant
 command selectors so trusted AST inspection can reconcile manifest capabilities. Report
 unsupported dynamic registration instead of hiding it from validation.
+Use the SDK's targeting, prompt-preview and Action.Execute response handling rather
+than assembling equivalent protocol dictionaries. Suggested-action invokes are a
+separate surface and still need their own registered route. For Graph primitive
+content, check the selected Kiota signature: 1.16.0 uses the string `"bytes"`,
+not the Python `bytes` class; no custom VTT parser registration is needed.
 
 Teams wrappers deserialize typed invoke values and send responses returned by handlers.
 The 1.9.0 Python message namespace has no dedicated feedback or fetch-task helper. Use
@@ -126,8 +145,7 @@ returned dictionary into a Teams response. Preserve Python's custom feedback dia
 `feedbackLoop.type = custom` when migrating the AI messages source.
 Preserve each invoke's expected envelope and acknowledgement; sending an ordinary message
 is not an invoke response. Test actual SDK dispatch, including route precedence, rather
-than calling only application handlers. Read [behavior preservation](references/behaviors.md)
-for the sample families present in the source.
+than calling only application handlers.
 
 ## Assets and validation
 
@@ -152,9 +170,14 @@ read-only planning, frozen plan, selected-sample confinement, self-audit, and bo
 protocol. Use the supplied `validate_sample` tool; trusted tooling owns dependency locking
 and environment preparation. Never fabricate hashes, installed evidence, or successful checks.
 Require current full validation after the last edit, including dependencies, compilation,
-import, protected routing contracts, manifest, and HTTP readiness.
+import, protected routing contracts, supplementary sample tests, manifest and configured
+HTTP readiness/authentication. Test absent and partial startup configuration separately.
 Call `validate_sample` sequentially and wait for each result before starting another
 validation or editing files. Concurrent calls are rejected and edits make evidence stale.
+Exercise SDK identity selection and Graph/Kiota deserialization with real SDK components;
+mock only external credentials and HTTP transports. Green tests that replace those
+boundaries do not validate them. Keep dependent tests consistent when factory interfaces
+change, and cover meaningful error paths as well as successful responses.
 
 Outside synchronization, use the project's documented environment setup, compile/import
 checks, and behavior tests. Run each application in its own environment. Separate local
