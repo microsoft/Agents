@@ -20,7 +20,7 @@ messaging are outside this reference's boundary.
 ## SDK packages and local setup
 
 Install .NET 10. The sample uses the stable Microsoft.Agents NuGet packages
-at version `1.10.90`.
+in the `1.10.*` version range. Restore selects the latest stable 1.10 patch.
 Restore installs the packages directly from NuGet; no SDK checkout is needed.
 
 ```powershell

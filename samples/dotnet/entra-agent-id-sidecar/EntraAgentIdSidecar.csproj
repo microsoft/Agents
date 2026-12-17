@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Agents.Authentication.EntraAuthSidecar" Version="1.10.90" />
-    <PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.10.90" />
+    <PackageReference Include="Microsoft.Agents.Authentication.EntraAuthSidecar" Version="1.10.*" />
+    <PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.10.*" />
   </ItemGroup>
 
 </Project>
