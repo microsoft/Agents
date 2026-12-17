@@ -47,6 +47,7 @@ public sealed record AppConfig(
                 ["ConnectionsMap:0:Audience"] = clientId,
                 ["OutboundHostValidator:Enabled"] = "true",
                 ["OutboundHostValidator:IncludeDefaultMicrosoftHosts"] = "false",
+                ["OutboundHostValidator:AllowPrivateNetworkAddresses"] = "false",
                 ["OutboundHostValidator:Hosts:0"] = "webchat.botframework.com",
             };
             foreach (var (key, expected) in expectedPolicy)

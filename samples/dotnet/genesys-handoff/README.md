@@ -346,7 +346,7 @@ Follow the guide for [configuring your .NET agent to use OAuth](https://learn.mi
 
 ### 4.4. Update Token Validation
 
-By default, token validation is disabled in Development mode. This is determined by `AddAgentAuthorization` and the `forceEnable` argument. Update appsettings.json with the `TokenValidation` section to secure your bot endpoint. Set the `Audiences` to your Azure Bot App ID (the Application (client) ID from section 4.1) and `TenantId` to the Tenant ID of the app registration:
+JWT token validation is skipped only when `AGENTSSDK_ALLOW_ANONYMOUS=true`. Use the `GenesysHandoff-AzureBot` launch profile to require authentication, even in Development. Update appsettings.json with the `TokenValidation` section to secure your bot endpoint. Set the `Audiences` to your Azure Bot App ID (the Application (client) ID from section 4.1) and `TenantId` to the Tenant ID of the app registration:
 
 ```json
 "TokenValidation": {
@@ -727,3 +727,20 @@ builder.Services.AddSingleton<IStorage, MemoryStorage>();
 // With (example):
 builder.Services.AddSingleton<IStorage>(new CosmosDbPartitionedStorage(cosmosOptions));
 ```
+
+## Securing your agent
+
+The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
+Agents Playground testing only. Use the `-AzureBot` launch profile
+(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
+Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
+with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
+is required unless anonymous access is explicitly enabled; never enable anonymous
+access on a deployed agent.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

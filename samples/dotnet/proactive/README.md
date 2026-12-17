@@ -51,7 +51,7 @@ Open `appsettings.json`. Replace:
 - `{{ClientId}}` with the Azure Bot client ID.
 - `{{ClientSecret}}` with the client secret.
 - `{{TenantId}}` with the tenant ID.
-- `{{CallerClientId}}` with the application ID permitted to call proactive HTTP routes outside Development.
+- `{{CallerClientId}}` with the application ID permitted to call proactive HTTP routes.
 
 Do not store production secrets in this file. Use [.NET configuration providers](https://learn.microsoft.com/aspnet/core/fundamentals/configuration/) or a managed identity.
 
@@ -77,7 +77,11 @@ Open **Test in Web Chat** in the Azure Bot resource. Use these commands:
 
 ## Test proactive HTTP routes
 
-Development mode does not require authentication for these routes.
+Proactive HTTP routes always require an authenticated caller in SDK 1.10.90,
+including in Development and when anonymous message testing is enabled.
+Run with the `Proactive-AzureBot` launch profile and supply a valid bearer token
+for an application allowed by `TokenValidation:AllowedCallers`. Anonymous
+Playground testing can still exercise the message commands, but not these HTTP routes.
 
 ### Send an activity to a stored conversation
 
@@ -85,6 +89,7 @@ First send `-s`. Then run:
 
 ```bash
 curl -X POST "http://localhost:3978/proactive/sendActivity/<conversation-id>" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   -d '{"type":"message","text":"Your job finished successfully."}'
 ```
@@ -97,6 +102,7 @@ Send `-convo`. Save the returned JSON as `conversation.json`. Then run:
 
 ```bash
 curl -X POST "http://localhost:3978/proactive/continue" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   --data-binary @conversation.json
 ```
@@ -109,16 +115,16 @@ The conversation receives `This is OnContinueConversation`.
 |---|---|
 | `200` | The activity was sent or the conversation was continued. |
 | `400` | The JSON or conversation data is invalid. |
-| `401` | The JWT is missing or invalid outside Development. |
+| `401` | The JWT is missing or invalid; proactive HTTP routes never accept anonymous callers. |
 | `403` | The caller application ID is not allowed. |
 | `404` | The stored conversation does not exist. |
 | `500` | The adapter or channel operation failed. |
 
 ## Authentication and caller authorization
 
-The proactive routes require JWT authentication outside Development. `TokenValidation:AllowedCallers` limits non-Azure Bot callers by application ID. Do not use `*` in production.
+The proactive HTTP routes always require JWT authentication. Use `Proactive-AzureBot` to register JWT middleware even in Development. `TokenValidation:AllowedCallers` limits non-Azure Bot callers by application ID. Do not use `*` in production.
 
-For local testing, `launchSettings.json` sets the ASP.NET Core environment to Development. Do not use Development in a deployed service.
+For local testing only, the default launch profile explicitly sets `AGENTSSDK_ALLOW_ANONYMOUS=true`. Use `Proactive-AzureBot` for authenticated local testing; never enable anonymous access in a deployed service.
 
 ## Production storage
 
@@ -129,7 +135,7 @@ Conversation references contain service and participant identifiers. Apply your 
 ## Troubleshooting
 
 - **Conversation not found:** Send `-s` again. Memory storage was empty or the process restarted.
-- **401 response:** Verify the bearer token, Azure Bot client ID, tenant ID, and environment.
+- **401 response:** Verify the bearer token, Azure Bot client ID, tenant ID, and `AGENTSSDK_ALLOW_ANONYMOUS` setting.
 - **403 response:** Add the caller application ID to `AllowedCallers`.
 - **No proactive message:** Verify the conversation is still valid and the channel service URL is reachable.
 
@@ -137,3 +143,20 @@ Conversation references contain service and participant identifiers. Apply your 
 
 - [Proactive messages](https://learn.microsoft.com/azure/bot-service/bot-builder-howto-proactive-message)
 - [Microsoft 365 Agents SDK](https://github.com/microsoft/Agents)
+
+## Securing your agent
+
+The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
+Agents Playground testing only. Use the `-AzureBot` launch profile
+(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
+Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
+with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
+is required unless anonymous access is explicitly enabled; never enable anonymous
+access on a deployed agent.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

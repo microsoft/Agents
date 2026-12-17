@@ -70,3 +70,17 @@ The CopilotStudio Client requires a Token provided by the developer to operate. 
 
 The Copilot client will use a named `HttpClient` retrieved from the `IHttpClientFactory` as `mcs` injected in DI. This client needs to be configured with a `DelegatingHandler` to apply a valid Entra ID Token. In this sample using MSAL.
 
+## Securing your agent
+
+This console client does not expose an inbound HTTP agent endpoint, so it has no
+JWT token-validation middleware or anonymous launch profile. It obtains Entra
+tokens for outbound Copilot Studio requests as described above. Keep credentials
+out of source control. The `OutboundHostValidator` settings do not automatically
+protect arbitrary `HttpClient` calls; validate destinations in custom client code.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

@@ -64,13 +64,13 @@ localhost and run:
 $env:SIDECAR_URL = "http://localhost:5000"
 $env:TokenValidation__Audiences__0 = "<blueprint-client-id>"
 $env:TokenValidation__TenantId = "<tenant-id>"
-dotnet run
+dotnet run --launch-profile EntraAgentIdSidecar-AzureBot
 ```
 
 ## Test inbound authentication locally
 
 Agents Playground can create mock activities, but it cannot mint an Agent
-Identity instance token. Because this sample rejects anonymous requests,
+Identity instance token. Compose and the authenticated launch profile reject anonymous requests, so
 Playground requests receive `401 Unauthorized`. Use a Microsoft 365 surface
 such as Teams to exercise the complete inbound authentication flow.
 
@@ -152,7 +152,7 @@ validation.
   `5a807f24-c9de-44ee-a3a7-329e88a00ffc/.default`.
 - **Inbound 401:** confirm the caller sends a bearer token for the Blueprint
   audience and that `BLUEPRINT_TENANT_ID` matches the token issuer.
-- **Agents Playground returns 401:** expected. Playground does not mint an
+- **Agents Playground returns 401:** expected with Compose or the authenticated profile. Playground does not mint an
   Agent Identity instance token; test through Teams or another authenticated
   Microsoft 365 surface.
 
@@ -164,3 +164,25 @@ validation.
 - [Agent identity integration for Copilot Studio](https://learn.microsoft.com/microsoft-agent-365/builder/identity)
 - [Agent ID setup instructions](https://learn.microsoft.com/entra/agent-id/identity-platform/agent-id-setup-instructions)
 - [Microsoft Entra SDK for AgentID sidecar](https://learn.microsoft.com/entra/msidweb/agent-id-sdk/overview)
+
+## Securing your agent
+
+The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
+Agents Playground testing only. Use the `-AzureBot` launch profile
+(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
+Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
+with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
+is required unless anonymous access is explicitly enabled; never enable anonymous
+access on a deployed agent.
+
+For this Agent Identity sample, configure the Blueprint client ID and tenant ID.
+Compose keeps JWT validation enabled because it does not opt into anonymous
+access. Anonymous Playground testing cannot exercise Agent Identity token claims
+or the complete authenticated sidecar flow; use Teams for that flow.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

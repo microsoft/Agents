@@ -66,6 +66,7 @@ public static class AppHost
         {
             Enabled = config.Production,
             IncludeDefaultMicrosoftHosts = false,
+            AllowPrivateNetworkAddresses = false,
             Hosts = ["webchat.botframework.com"],
         }));
         builder.Services.TryAddSingleton<IStorage>(_ => new VersionedStorage(config.Production

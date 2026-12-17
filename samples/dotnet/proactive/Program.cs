@@ -6,7 +6,7 @@ using Microsoft.Agents.Hosting.AspNetCore;
 using Microsoft.Agents.Storage;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Configuration;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +34,7 @@ app.MapDefaultAgentEndpoints();
 // requests for AgentApplication.Proactive at /proactive.
 // This is using ContinueConversationAttributes in the ProactiveAgent to map /proactive/continue,
 // /proactive/continue/ext.
-app.MapAgentProactiveEndpoints<ProactiveAgent>(requireAuth: !app.Environment.IsDevelopment());
+app.MapAgentProactiveEndpoints<ProactiveAgent>(
+    requireAuth: !builder.Configuration.GetValue<bool>("AGENTSSDK_ALLOW_ANONYMOUS"));
 
 app.Run();

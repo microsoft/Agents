@@ -9,8 +9,8 @@
 
 <ItemGroup>
 <PackageReference Include="GitHub.Copilot.SDK" Version="1.0.34" />
-<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.9.*" />
-<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.9.*" />
+<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.10.90" />
+<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.10.90" />
 </ItemGroup>
 
 </Project>

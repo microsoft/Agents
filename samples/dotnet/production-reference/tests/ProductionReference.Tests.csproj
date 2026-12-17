@@ -7,6 +7,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="..\Properties\launchSettings.json" Link="launchSettings.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../ProductionReference.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.10" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

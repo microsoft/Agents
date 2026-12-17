@@ -32,13 +32,10 @@ builder.Logging.AddConsole();
 builder.Services.AddSingleton<IStorage, MemoryStorage>();
 
 // Add the bot (which is transient) and configure AspNet token validation.
-// Authorization (and therefore required auth on the mapped endpoints) is enabled
-// for all environments except Development and Playground.
+// Anonymous access is enabled only by the explicit launch-profile setting.
 builder.AddAgentDefaults()
     .AddAgent<WeatherAgent>()
-    .AddAgentAuthorization(
-        b => b.AddAgentAspNetAuthentication(),
-        forceEnable: !(builder.Environment.IsDevelopment() || builder.Environment.EnvironmentName == "Playground"));
+    .AddAgentAuthorization(b => b.AddAgentAspNetAuthentication());
 
 // Register IChatClient with correct types
 builder.Services.AddSingleton<IChatClient>(sp => {

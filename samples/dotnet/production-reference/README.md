@@ -7,7 +7,7 @@ state. It does not create or route tickets. The deterministic flow matches the
 JavaScript reference using ASP.NET Core and native Agents SDK APIs.
 
 It includes signed JWT/issuer/exact-audience validation, channel/service-URL
-checks, opt-in outbound policy, managed-identity Blob state, payload limits,
+checks, enforced outbound policy, managed-identity Blob state, payload limits,
 safe errors, probes, content-free telemetry, graceful hosting shutdown, tests,
 Bicep and operating guidance. Source controls do not certify a deployment.
 
@@ -20,7 +20,7 @@ messaging are outside this reference's boundary.
 ## SDK packages and local setup
 
 Install .NET 10. The sample uses the stable Microsoft.Agents NuGet packages
-in the `1.9.*` version range. Restore selects the latest stable 1.9 patch.
+at version `1.10.90`.
 Restore installs the packages directly from NuGet; no SDK checkout is needed.
 
 ```powershell
@@ -35,13 +35,14 @@ To include Blob recovery/concurrency checks, run Azurite and set
 Run Azurite separately, then:
 
 ```powershell
-dotnet run --no-build
+dotnet run --no-build --launch-profile ProductionReference-Playground
 ```
 
 Use Agents Playground at `http://localhost:3978/api/messages`. ASP.NET Core loads
-`appsettings.json` and the environment-specific settings. The local launch profile
-selects `Development`, so `appsettings.Development.json` enables anonymous local
-requests and Azurite. Keep secrets out of committed settings; use .NET user secrets
+`appsettings.json` and any environment-specific settings. The Playground launch
+profile selects `Development`, explicitly enables the local development policy,
+and supplies the non-secret Azurite connection string. Keep secrets out of
+committed settings; use .NET user secrets
 for local credentials, for example:
 
 ```powershell
@@ -79,3 +80,22 @@ bounded counters. Azure recovery, metadata, RBAC, alert, edge, telemetry and
 rollback checks require deployed evidence.
 
 See [deployment](DEPLOYMENT.md) and [operations](RUNBOOK.md).
+
+## Securing your agent
+
+Unlike the introductory samples, this reference keeps production security
+controls enabled. The default `ProductionReference` profile selects Production,
+sets `APP_ENV=production` and `AGENTSSDK_ALLOW_ANONYMOUS=false`, and requires
+the production identity, storage, and telemetry configuration. JWT signature,
+issuer, lifetime, and exact audience validation remain enforced.
+
+`OutboundHostValidator` is enabled with only `webchat.botframework.com` allowed,
+Microsoft's default host list excluded, and `AllowPrivateNetworkAddresses=false`.
+Production startup rejects settings that weaken this boundary.
+
+Use `ProductionReference-Playground` only for local testing with Azurite. It sets
+Development, `APP_ENV=development`, and `AGENTSSDK_ALLOW_ANONYMOUS=true`.
+This sample's explicit `APP_ENV` policy, rather than the anonymous flag alone,
+controls its local JWT and outbound-validation bypass.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

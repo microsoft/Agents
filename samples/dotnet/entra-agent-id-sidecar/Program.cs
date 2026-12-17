@@ -11,9 +11,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.AddAgentDefaults()
     .AddAgent<EchoAgent>()
-    .AddAgentAuthorization(
-        authorization => authorization.AddAgentAspNetAuthentication(),
-        forceEnable: true);
+    .AddAgentAuthorization(authorization => authorization.AddAgentAspNetAuthentication());
 
 builder.Services.AddSingleton<IStorage, MemoryStorage>();
 

@@ -21,3 +21,17 @@
 |Entra Agent ID Sidecar|Simple agent using the Microsoft Entra Agent ID sidecar for Agents SDK authentication|[entra-agent-id-sidecar](entra-agent-id-sidecar/README.md)|
 |Build Genie Retrieval Agent|Retrieves SharePoint content with the signed-in user's delegated permissions. |[Build Genie Retrieval Agent](retrieval-agent/README.md)|
 |Proactive|Sends messages to existing conversations from in-code and HTTP triggers|[proactive](proactive/README.md)|
+
+## Securing your agent
+
+HTTP samples use an explicit `AGENTSSDK_ALLOW_ANONYMOUS=true` launch profile for
+local Playground testing and a `-AzureBot` profile with the flag set to `false`
+for JWT token validation. Development mode alone does not disable authentication.
+Configure the bot's client ID and tenant ID before using the authenticated profile.
+Outbound host validation is opt-in: enable `OutboundHostValidator` and review its
+host allowlist before deployment; leave `AllowPrivateNetworkAddresses=false`.
+The production-reference sample keeps its stricter production controls enabled.
+Named-pipe and client-only samples have different authentication boundaries;
+see each sample's README.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).
