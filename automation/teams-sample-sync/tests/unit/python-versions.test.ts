@@ -3,7 +3,8 @@
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { resolvePythonSdkVersions, selectPythonSdkVersions } from '../../src/python-versions.js'
+import { PYTHON_SDK_PACKAGES, resolvePythonSdkVersions, selectPythonSdkVersions } from '../../src/python-versions.js'
+import { pythonPolicyRuntime } from '../../src/python-runtime.js'
 
 const runtime = {
   repo: process.cwd(),
@@ -12,6 +13,38 @@ const runtime = {
 }
 
 describe('python-versions', () => {
+  it('resolves supported SDK releases without exhausting requests on old and preview history', async () => {
+    const calls: string[] = []
+    const releases = Object.fromEntries([
+      ...Array.from({ length: 300 }, (_, index) => [`1.0.${index}`, [{}]]),
+      ['1.10.0rc1', [{}]],
+      ['1.9.1.dev1', [{}]],
+      ['1.9.0', [{}]],
+    ])
+    const request = (async (input: string | URL | Request) => {
+      const url = String(input)
+      calls.push(url)
+      const match = /\/pypi\/([^/]+)(?:\/([^/]+))?\/json$/.exec(url)!
+
+      return Response.json(match[2]
+        ? {
+            info: {
+              name: match[1],
+              version: match[2],
+              requires_python: '>=3.11',
+              requires_dist: [],
+              yanked: false,
+            },
+          }
+        : { releases })
+    }) as typeof fetch
+    const selection = await resolvePythonSdkVersions(pythonPolicyRuntime(), '1.9.0', request)
+    assert.deepEqual(selection.packages, Object.fromEntries(
+      PYTHON_SDK_PACKAGES.map((name) => [name, '1.9.0'])
+    ))
+    assert.equal(calls.length, 10)
+  })
+
   it('Python SDK metadata transport rejects HTTP failure before invoking policy', async () => {
     const request = (async (url: string | URL | Request, options?: RequestInit) => {
       assert.equal(String(url), 'https://pypi.org/pypi/microsoft-agents-activity/json')

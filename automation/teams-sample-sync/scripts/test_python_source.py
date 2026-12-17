@@ -14,6 +14,25 @@ SPEC.loader.exec_module(SOURCE)
 
 
 class SourceInventoryTests(unittest.TestCase):
+    def test_sprawling_sample_source_reports_an_actionable_project_error(self):
+        source = (
+            "from microsoft_agents.hosting.core import AgentApplication\n"
+            "app = AgentApplication()\n"
+            + "".join(f"def handler_{index}():\n    return None\n\n" for index in range(180))
+        )
+        facts = self.capabilities(source)
+        self.assertTrue(facts["bot"])
+        self.assertTrue(any("Split" in error and "500" in error for error in facts["errors"]))
+
+    def test_conditional_extension_construction_cannot_hide_injected_connection_paths(self):
+        facts = self.capabilities(
+            "from microsoft_agents.hosting.core import AgentApplication\n"
+            "from microsoft_agents.hosting.msteams import TeamsAgentExtension\n"
+            "app = AgentApplication()\n"
+            "teams = TeamsAgentExtension(app) if production_connections else None\n"
+        )
+        self.assertTrue(any("Conditional SDK extension" in error for error in facts["errors"]))
+
     def test_extracted_sdk_registrations_fail_explicitly(self):
         for route in ("message_extensions.query('search')", "file_consent.accept()", "meetings.start()"):
             with self.subTest(route=route):

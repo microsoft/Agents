@@ -5,12 +5,11 @@
 
 import json
 import unittest
-from unittest.mock import AsyncMock
-from unittest.mock import Mock
-from datetime import datetime, timezone
-from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
-from harness import dispatch, sample_application
+import httpx
+
+from harness import HostingContracts, dispatch, sample_application
 
 
 def event(name, value, channel_data=None):
@@ -22,26 +21,50 @@ def event(name, value, channel_data=None):
 
 class MeetingContracts(unittest.IsolatedAsyncioTestCase):
     async def test_graph_transport_selects_newest_transcript_and_requests_vtt(self):
+        from kiota_abstractions.authentication.anonymous_authentication_provider import (
+            AnonymousAuthenticationProvider,
+        )
+        from kiota_http.httpx_request_adapter import HttpxRequestAdapter
         from msgraph import GraphServiceClient
-        from src.transcripts import get_meeting_transcript, parse_vtt
+        from src import transcripts
 
-        adapter = Mock()
-        adapter.base_url = "https://graph.microsoft.com/beta"
-        adapter.send_async = AsyncMock(return_value=SimpleNamespace(value=[
-            SimpleNamespace(id="older", created_date_time=datetime(2026, 10, 28, 9, tzinfo=timezone.utc)),
-            SimpleNamespace(id="newer", created_date_time=datetime(2026, 10, 28, 10, tzinfo=timezone.utc)),
-        ]))
-        adapter.send_primitive_async = AsyncMock(return_value=b"WEBVTT\n<v Ada>Latest words</v>")
-        client = GraphServiceClient(request_adapter=adapter)
-        transcript = await get_meeting_transcript(client, "meeting-resource", "organizer")
-        self.assertEqual(parse_vtt(transcript), "Ada: Latest words")
-        metadata_request = adapter.send_async.await_args.args[0]
-        content_request = adapter.send_primitive_async.await_args.args[0]
-        self.assertEqual(metadata_request.url,
-                         "https://graph.microsoft.com/beta/users/organizer/onlineMeetings/meeting-resource/transcripts")
-        self.assertEqual(content_request.url,
-                         "https://graph.microsoft.com/beta/users/organizer/onlineMeetings/meeting-resource/transcripts/newer/content")
-        self.assertIn("text/vtt", content_request.headers.get("Accept"))
+        observed = []
+
+        def response(request):
+            observed.append((str(request.url), request.headers.get("Accept")))
+            if request.url.path.endswith("/content"):
+                return httpx.Response(
+                    200, headers={"Content-Type": "text/vtt"},
+                    content=b"WEBVTT\n<v Ada>Latest words</v>",
+                )
+            return httpx.Response(200, json={"value": [
+                {"id": "older", "createdDateTime": "2026-10-28T09:00:00Z"},
+                {"id": "newer", "createdDateTime": "2026-10-28T10:00:00Z"},
+                {"id": "oldest", "createdDateTime": "2026-10-28T08:00:00Z"},
+            ]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(response)) as http:
+            adapter = HttpxRequestAdapter(AnonymousAuthenticationProvider(), http_client=http)
+            client = GraphServiceClient(request_adapter=adapter)
+            adapter.base_url = "https://graph.microsoft.com/beta"
+            app = sample_application({
+                "meeting_info": AsyncMock(return_value={"organizer": {"aadObjectId": "organizer"}}),
+                "wait": AsyncMock(),
+            })
+            with patch.object(transcripts, "_configured_graph_client", return_value=client):
+                sent = await dispatch(app, event("End", {}, {
+                    "meeting": {
+                        "id": "meeting-1",
+                        "details": {"msGraphResourceId": "meeting-resource"},
+                    },
+                }))
+
+        self.assertIn("Ada: Latest words", json.dumps(sent))
+        self.assertEqual([url for url, _ in observed], [
+            "https://graph.microsoft.com/beta/users/organizer/onlineMeetings/meeting-resource/transcripts",
+            "https://graph.microsoft.com/beta/users/organizer/onlineMeetings/meeting-resource/transcripts/newer/content",
+        ])
+        self.assertIn("text/vtt", observed[1][1])
 
     async def test_start_preserves_title_time_and_join_action(self):
         app = sample_application()

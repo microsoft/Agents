@@ -59,6 +59,27 @@ def validate_metadata(metadata):
         raise ValueError("Python release metadata requires a requires_dist string list")
 
 
+def supported_release(version, minimum):
+    return (
+        not (version.is_prerelease or version.is_devrelease or version.local)
+        and version.major == minimum.major
+        and version >= minimum
+    )
+
+
+def release_version_names(versions, minimum):
+    floor = Version(minimum)
+    if floor.is_prerelease or floor.is_devrelease or floor.local:
+        raise ValueError("Python SDK minimum must be stable")
+    if not isinstance(versions, list) or any(not isinstance(value, str) for value in versions):
+        raise ValueError("Python SDK release versions must be a string list")
+    return sorted(
+        (value for value in versions if supported_release(Version(value), floor)),
+        key=Version,
+        reverse=True,
+    )
+
+
 def release_candidates(name, releases, minimum, python_version):
     candidates = []
     for metadata in releases:
@@ -66,9 +87,7 @@ def release_candidates(name, releases, minimum, python_version):
         if canonicalize_name(metadata["name"]) != name:
             raise ValueError(f"Release metadata name differs from {name}")
         version = Version(metadata["version"])
-        if version.is_prerelease or version.is_devrelease or version.local:
-            continue
-        if version.major != minimum.major or version < minimum:
+        if not supported_release(version, minimum):
             continue
         if metadata["yanked"]:
             continue
@@ -180,6 +199,8 @@ if __name__ == "__main__":
             result = {"valid": True}
         elif request.get("operation") == "select":
             result = select_sdk_versions(request["minimum"], request["pythonVersion"], request["feeds"])
+        elif request.get("operation") == "versions":
+            result = release_version_names(request["versions"], request["minimum"])
         else:
             raise ValueError("Unsupported Python SDK policy operation")
         print(json.dumps(result))

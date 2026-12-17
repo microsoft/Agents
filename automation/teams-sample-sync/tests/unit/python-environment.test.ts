@@ -11,8 +11,10 @@ import type { ValidationRuntime } from '../../src/validate.js'
 describe('python-environment', () => {
   it('Python preparation rejects mismatched environment evidence and cleans its allocation', async () => {
     let allocated = ''
+    let preparationTimeout: number | undefined
     const runtime: ValidationRuntime = {
-      runCommand: (_command, args) => {
+      runCommand: (_command, args, _cwd, timeoutMs) => {
+        preparationTimeout = timeoutMs
         const request = JSON.parse(readFileSync(args[2]!, 'utf8'))
         allocated = path.dirname(request.environmentRoot)
         writeFileSync(args[3]!, JSON.stringify({
@@ -28,6 +30,7 @@ describe('python-environment', () => {
       repo: process.cwd(),
       interpreter: 'trusted-python',
     }, runtime, 'packaging==26.2', {}), /mismatched environment/)
+    assert.equal(preparationTimeout, 20 * 60_000, 'Preparation must budget both bounded resolution and installation')
     assert.equal(existsSync(allocated), false)
   })
 

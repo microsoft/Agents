@@ -15,7 +15,7 @@ from microsoft_agents.hosting.aiohttp import (
     jwt_authorization_decorator,
     start_agent_process,
 )
-from microsoft_agents.hosting.core.authorization import AuthTypes
+from microsoft_agents.hosting.core import AuthTypes
 
 from .agent import create_agent
 
@@ -24,25 +24,8 @@ async def readiness(_request: web.Request) -> web.Response:
     return web.Response(text="Wikipedia Search agent is ready.")
 
 
-async def messages_unconfigured(_request: web.Request) -> web.Response:
-    raise web.HTTPServiceUnavailable(text="Agent connection settings are not configured.")
-
-
 def create_web_app() -> web.Application:
-    app = web.Application()
-    app.router.add_get("/", readiness)
-
     configuration = load_configuration_from_env(environ)
-    connections = configuration.get("CONNECTIONS", {})
-    has_connection_settings = any(
-        any(connection.get("SETTINGS", {}).values())
-        for connection in connections.values()
-    )
-    if not has_connection_settings:
-        # Readiness is available before credentials are provisioned.
-        app.router.add_post("/api/messages", messages_unconfigured)
-        return app
-
     connection_manager = MsalConnectionManager(**configuration)
     auth_configuration = connection_manager.get_default_connection_configuration()
     if auth_configuration.AUTH_TYPE == AuthTypes.client_secret and not (
@@ -54,12 +37,14 @@ def create_web_app() -> web.Application:
 
     adapter = CloudAdapter(connection_manager=connection_manager)
     agent = create_agent(configuration, connection_manager)
+    app = web.Application()
+    app["agent_configuration"] = auth_configuration
+    app.router.add_get("/", readiness)
 
     @jwt_authorization_decorator
     async def messages(request: web.Request) -> web.StreamResponse:
         return await start_agent_process(request, agent, adapter)
 
-    app["agent_configuration"] = auth_configuration
     app.router.add_post("/api/messages", messages)
     return app
 

@@ -80,10 +80,12 @@ endpoint to `https://YOUR_HOST/api/messages`. Start the agent with:
 python -m src.main
 ```
 
-The root URL is a credential-free readiness check; Teams message requests remain
+The root URL is a public readiness check once the configured agent has started;
+missing or incomplete connection settings prevent startup. Teams message requests remain
 protected by the Agents SDK route authorization decorator. Package `manifest/manifest.json`
 with `manifest/color.png` and `manifest/outline.png` at the package root before
-uploading the app to Teams. Replace the sample app ID placeholder before packaging.
+uploading the app to Teams. Replace both `${{AAD_APP_CLIENT_ID}}` placeholders with
+the Azure Bot application ID before packaging.
 
 ## Try the agent
 

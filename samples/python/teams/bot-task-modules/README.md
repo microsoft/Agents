@@ -72,7 +72,9 @@ New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name
    `BOT_ENDPOINT` must be the public HTTPS Dev Tunnel base URL when testing the
    custom form in Teams. Set `BOT_DOMAIN` to the hostname from `BOT_ENDPOINT`,
    without the scheme or path; this value replaces `${{BOT_DOMAIN}}` in the
-   manifest's `validDomains` before packaging.
+   manifest's `validDomains` when preparing the app package. The public tunnel is
+   required because Teams must reach `/customform`; keep its HTTPS URL and manifest
+   domain aligned.
 
 4. Start the agent:
 

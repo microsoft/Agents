@@ -50,10 +50,6 @@
         {
           "name": "OnlineMeetingParticipant.Read.Chat",
           "type": "Application"
-        },
-        {
-          "name": "OnlineMeetingTranscript.Read.Chat",
-          "type": "Application"
         }
       ]
     }

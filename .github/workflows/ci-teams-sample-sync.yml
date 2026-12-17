@@ -52,3 +52,30 @@ jobs:
         run: npm run build
       - name: Typecheck and test automation
         run: npm test
+
+  python-samples:
+    name: python-teams (${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python-version: ['3.11.14', '3.12']
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install trusted Python validation tools
+        run: |
+          python -I -m venv "$RUNNER_TEMP/teams-python-tools"
+          "$RUNNER_TEMP/teams-python-tools/bin/python" -I -m pip install --isolated --index-url https://pypi.org/simple --only-binary=:all: --require-hashes -r automation/teams-sample-sync/scripts/python-tools-requirements.txt
+      - name: Validate Python Teams samples
+        run: |
+          for dir in samples/python/teams/*/; do
+            "$RUNNER_TEMP/teams-python-tools/bin/python" -I \
+              automation/teams-sample-sync/scripts/python_sample_ci.py \
+              "$dir" automation/teams-sample-sync/tests/python-contracts
+          done
