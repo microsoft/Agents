@@ -51,7 +51,7 @@ Open `appsettings.json`. Replace:
 - `{{ClientId}}` with the Azure Bot client ID.
 - `{{ClientSecret}}` with the client secret.
 - `{{TenantId}}` with the tenant ID.
-- `{{CallerClientId}}` with the application ID permitted to call proactive HTTP routes outside Development.
+- `{{CallerClientId}}` with the application ID permitted to call proactive HTTP routes.
 
 Do not store production secrets in this file. Use [.NET configuration providers](https://learn.microsoft.com/aspnet/core/fundamentals/configuration/) or a managed identity.
 
@@ -77,7 +77,9 @@ Open **Test in Web Chat** in the Azure Bot resource. Use these commands:
 
 ## Test proactive HTTP routes
 
-Development mode does not require authentication for these routes.
+Proactive HTTP routes require an authenticated caller.
+Supply a valid bearer token
+for an application allowed by `TokenValidation:AllowedCallers`.
 
 ### Send an activity to a stored conversation
 
@@ -85,6 +87,7 @@ First send `-s`. Then run:
 
 ```bash
 curl -X POST "http://localhost:3978/proactive/sendActivity/<conversation-id>" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   -d '{"type":"message","text":"Your job finished successfully."}'
 ```
@@ -97,6 +100,7 @@ Send `-convo`. Save the returned JSON as `conversation.json`. Then run:
 
 ```bash
 curl -X POST "http://localhost:3978/proactive/continue" \
+  -H "Authorization: Bearer <access-token>" \
   -H "Content-Type: application/json" \
   --data-binary @conversation.json
 ```
@@ -109,16 +113,17 @@ The conversation receives `This is OnContinueConversation`.
 |---|---|
 | `200` | The activity was sent or the conversation was continued. |
 | `400` | The JSON or conversation data is invalid. |
-| `401` | The JWT is missing or invalid outside Development. |
+| `401` | The JWT is missing or invalid; proactive HTTP routes never accept anonymous callers. |
 | `403` | The caller application ID is not allowed. |
 | `404` | The stored conversation does not exist. |
 | `500` | The adapter or channel operation failed. |
 
 ## Authentication and caller authorization
 
-The proactive routes require JWT authentication outside Development. `TokenValidation:AllowedCallers` limits non-Azure Bot callers by application ID. Do not use `*` in production.
-
-For local testing, `launchSettings.json` sets the ASP.NET Core environment to Development. Do not use Development in a deployed service.
+Message and proactive HTTP routes require JWT authentication, including in Development.
+The anonymous Agents Playground is not supported by this sample; use Azure Bot Web Chat
+to test message commands. `TokenValidation:AllowedCallers` limits non-Azure Bot callers
+by application ID. Do not use `*` in production.
 
 ## Production storage
 
@@ -129,7 +134,7 @@ Conversation references contain service and participant identifiers. Apply your 
 ## Troubleshooting
 
 - **Conversation not found:** Send `-s` again. Memory storage was empty or the process restarted.
-- **401 response:** Verify the bearer token, Azure Bot client ID, tenant ID, and environment.
+- **401 response:** Verify the bearer token, Azure Bot client ID, and tenant ID.
 - **403 response:** Add the caller application ID to `AllowedCallers`.
 - **No proactive message:** Verify the conversation is still valid and the channel service URL is reachable.
 
@@ -137,3 +142,16 @@ Conversation references contain service and participant identifiers. Apply your 
 
 - [Proactive messages](https://learn.microsoft.com/azure/bot-service/bot-builder-howto-proactive-message)
 - [Microsoft 365 Agents SDK](https://github.com/microsoft/Agents)
+
+## Securing your agent
+
+The sample requires JWT token validation in every environment. Configure
+`TokenValidation:Audiences` and `TokenValidation:TenantId` with your Azure Bot client
+ID and tenant ID.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

@@ -5,7 +5,20 @@
       "launchBrowser": false,
       "applicationUrl": "http://localhost:3978",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Production",
+        "APP_ENV": "production",
+        "AGENTSSDK_ALLOW_ANONYMOUS": "false"
+      }
+    },
+    "ProductionReference-Playground": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:3978",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "APP_ENV": "development",
+        "Storage__ConnectionString": "UseDevelopmentStorage=true",
+        "AGENTSSDK_ALLOW_ANONYMOUS": "true"
       }
     }
   }

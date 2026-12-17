@@ -4,7 +4,17 @@
       "commandName": "Project",
       "launchBrowser": true,
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "AGENTSSDK_ALLOW_ANONYMOUS": "true"
+      },
+      "applicationUrl": "https://localhost:51393;http://localhost:51394"
+    },
+    "EntraAgentIdSidecar-AzureBot": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "AGENTSSDK_ALLOW_ANONYMOUS": "false"
       },
       "applicationUrl": "https://localhost:51393;http://localhost:51394"
     }

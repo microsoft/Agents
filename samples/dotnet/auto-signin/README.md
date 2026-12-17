@@ -114,8 +114,14 @@ The sample uses the bot OAuth capabilities in [Azure Bot Service](https://docs.b
 - Sending `-me` will display additional information about you.
 - Note that if running this in Teams and SSO is setup, you shouldn't see any "sign in" prompts.  This is true in this sample since we are only requesting a basic set of scopes that Teams doesn't require additional consent for.
 
-## Enabling JWT token validation
-1. By default, token validation is disabled in Development mode.  This is determined by `AddAgentAuthorization` and the `forceEnable` argument.
+## Securing your agent
+The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
+Agents Playground testing only. Use the `-AzureBot` launch profile
+(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
+Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
+with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
+is required unless anonymous access is explicitly enabled; never enable anonymous
+access on a deployed agent.
 
 1. Updating appsettings and replace {{ClientId}} and {{TenantId}} with the values from your Azure Bot.
    ```json
@@ -127,7 +133,13 @@ The sample uses the bot OAuth capabilities in [Azure Bot Service](https://docs.b
    },
    ```
 
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).
+
 ## Further reading
 - [Configure your .NET Agent to use OAuth](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/agent-oauth-configuration-dotnet)
 - To learn more about building Agents, see [Microsoft 365 Agents SDK](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/).
-

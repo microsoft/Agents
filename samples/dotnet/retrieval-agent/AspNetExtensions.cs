@@ -1,9 +1,10 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
 using Microsoft.Agents.Authentication;
 using Microsoft.Agents.Core;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -328,6 +329,21 @@ public static class AspNetExtensions
                     }
 
                     return Task.CompletedTask;
+                },
+                OnChallenge = async context =>
+                {
+                    if (context.AuthenticateFailure != null || context.HttpContext.Request.Headers.Authorization.Count > 0)
+                    {
+                        return;
+                    }
+
+                    context.HandleResponse();
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    context.Response.Headers.WWWAuthenticate = "Bearer";
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        error = "Authentication is required. Configure token validation for Azure Bot Service. For anonymous local testing with Agents Playground only, set AGENTSSDK_ALLOW_ANONYMOUS=true in the launch profile's environmentVariables."
+                    }, context.HttpContext.RequestAborted).ConfigureAwait(false);
                 },
                 OnForbidden = context =>
                 {

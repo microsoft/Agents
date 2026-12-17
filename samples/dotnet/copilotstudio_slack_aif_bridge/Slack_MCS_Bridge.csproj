@@ -24,15 +24,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.8.*" />
-		<PackageReference Include="Microsoft.Agents.Builder" Version="1.8.*" />
-		<PackageReference Include="Microsoft.Agents.Core" Version="1.8.*" />
-		<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.8.*" />
-		<PackageReference Include="Microsoft.Agents.Storage" Version="1.8.*" />
+		<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.10.*" />
+		<PackageReference Include="Microsoft.Agents.Builder" Version="1.10.*" />
+		<PackageReference Include="Microsoft.Agents.Core" Version="1.10.*" />
+		<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.10.*" />
+		<PackageReference Include="Microsoft.Agents.Storage" Version="1.10.*" />
 		<!-- Slack channel extension (Slack Blocks / interactive messages) -->
-		<PackageReference Include="Microsoft.Agents.Extensions.Slack" Version="1.8.*" />
+		<PackageReference Include="Microsoft.Agents.Extensions.Slack" Version="1.10.*" />
 		<!-- Copilot Studio Channel extension (Copilot Studio / Adaptive Cards) -->
-		<PackageReference Include="Microsoft.Agents.CopilotStudio.Client" Version="1.8.*" />	
+		<PackageReference Include="Microsoft.Agents.CopilotStudio.Client" Version="1.10.*" />
 
 		<!-- OpenTelemetry packages - versions managed centrally -->
 		<PackageReference Include="OpenTelemetry" Version="1.18.0" />

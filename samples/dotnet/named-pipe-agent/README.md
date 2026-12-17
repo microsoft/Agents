@@ -78,3 +78,17 @@ When deployed to Azure App Service with the DirectLine App Service extension ena
 - [Configure .NET bot for extension](https://learn.microsoft.com/en-us/azure/bot-service/bot-service-channel-directline-extension-net-bot)
 - [QuickStart sample](../quickstart/README.md) — HTTP-based base sample
 - [Node.js Named Pipe Agent sample](../../nodejs/named-pipe-agent/README.md) — equivalent sample in JavaScript
+
+## Securing your agent
+
+This pipe-only sample has no HTTP JWT middleware. Its launch-profile
+`AGENTSSDK_ALLOW_ANONYMOUS` values do not change the pipe's authentication
+boundary: the DirectLine App Service extension must authenticate external callers.
+Restrict access to the pipe and its host.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).

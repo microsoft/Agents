@@ -22,8 +22,8 @@
 		<PackageReference Include="Microsoft.SemanticKernel.Agents.Core" Version="1.82.0" />
 		<PackageReference Include="Microsoft.SemanticKernel.Connectors.AzureOpenAI" Version="1.82.0" />
 		<PackageReference Include="Microsoft.SemanticKernel.Connectors.OpenAI" Version="1.82.0" />
-		<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.9.*" />
-		<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.9.*" />
+		<PackageReference Include="Microsoft.Agents.Authentication.Msal" Version="1.10.*" />
+		<PackageReference Include="Microsoft.Agents.Hosting.AspNetCore" Version="1.10.*" />
 	</ItemGroup>
 
 </Project>

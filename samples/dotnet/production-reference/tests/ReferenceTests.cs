@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Agents.Builder;
 using Microsoft.Agents.Hosting.AspNetCore;
 using Microsoft.Agents.Storage;
@@ -67,6 +68,7 @@ public sealed class ReferenceTests
     [InlineData("TokenValidation:Audiences:1", "wrong")]
     [InlineData("TokenValidation:TenantId", "wrong")]
     [InlineData("OutboundHostValidator:Enabled", "false")]
+    [InlineData("OutboundHostValidator:AllowPrivateNetworkAddresses", "true")]
     [InlineData("OutboundHostValidator:Hosts:0", "evil.test")]
     public void UnsafeProductionConfigurationFails(string key, string value)
     {
@@ -82,9 +84,15 @@ public sealed class ReferenceTests
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
             .AddInMemoryCollection(Configuration()).Build();
         Assert.True(AppConfig.Load(production).Production);
+        using var launchSettings = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "launchSettings.json")));
+        var playground = launchSettings.RootElement.GetProperty("profiles")
+            .GetProperty("ProductionReference-Playground").GetProperty("environmentVariables")
+            .EnumerateObject().Select(variable => new KeyValuePair<string, string?>(
+                variable.Name.Replace("__", ":"), variable.Value.GetString()));
         var development = new ConfigurationBuilder()
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
-            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.Development.json"))
+            .AddInMemoryCollection(playground)
             .Build();
         Assert.False(AppConfig.Load(development).Production);
     }

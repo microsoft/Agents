@@ -114,7 +114,7 @@ Open `appsettings.json` and replace the placeholder values (`----`) in the `AISe
 
 | Section | Purpose in This Sample |
 |---|---|
-| `TokenValidation` | Token validation is disabled in the local `Development` environment (determined by `AddAgentAuthorization` and the `forceEnable` argument) and enforced automatically in other environments. Set `Audiences` and `TenantId` when deploying to Teams or Copilot. |
+| `TokenValidation` | JWT token validation is skipped only when `AGENTSSDK_ALLOW_ANONYMOUS=true`. Use the `AgentFrameworkWeather-AzureBot` profile to require authentication even in Development. Set `Audiences` and `TenantId` when deploying to Teams or Copilot. |
 | `Connections.BotServiceConnection` | Configures the outbound connection to Azure Bot Framework services. Required for Teams / Copilot deployment; not needed for the local Playground. |
 | `AgentApplicationOptions` | Controls typing indicators and mention normalization behavior. |
 
@@ -210,7 +210,7 @@ To deploy the agent to Teams or Microsoft 365 Copilot, you need a registered Azu
 
 1. Register an **Azure Bot** resource in the Azure portal and note the **App ID** (Client ID) and **Tenant ID**.
 2. Update `appsettings.json` (or environment variables / Key Vault) with the correct `TokenValidation.Audiences`, `TokenValidation.TenantId`, and `Connections.BotServiceConnection.Settings.ClientId` values.
-3. Run the app outside the `Development` environment (for example, set `ASPNETCORE_ENVIRONMENT=Production`) so token validation is enforced.
+3. Run with the `AgentFrameworkWeather-AzureBot` launch profile (`AGENTSSDK_ALLOW_ANONYMOUS=false`) so JWT token validation is enforced, even in Development.
 4. Deploy the ASP.NET Core application to Azure App Service (or any HTTPS-accessible host) and update the Azure Bot messaging endpoint to point to your deployment.
 
 ### App Package — Configure `appPackage/manifest.json`
@@ -308,3 +308,20 @@ AgentFrameworkWeather/
 - [OpenWeather API documentation](https://openweathermap.org/api)
 - [Standalone Aspire Dashboard](https://learn.microsoft.com/dotnet/aspire/fundamentals/dashboard/standalone?tabs=bash)
 - [.NET User Secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets)
+
+## Securing your agent
+
+The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
+Agents Playground testing only. Use the `-AzureBot` launch profile
+(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
+Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
+with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
+is required unless anonymous access is explicitly enabled; never enable anonymous
+access on a deployed agent.
+
+Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
+`false`). Before deployment, set `Enabled` to `true`, review
+`IncludeDefaultMicrosoftHosts` and the `Hosts` allowlist, and keep
+`AllowPrivateNetworkAddresses` set to `false`.
+
+See [Prepare an agent for production](https://learn.microsoft.com/en-us/microsoft-365/agents-sdk/production-ready-agent/production-ready-agent?pivots=dotnet).
