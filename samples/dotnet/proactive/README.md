@@ -77,11 +77,9 @@ Open **Test in Web Chat** in the Azure Bot resource. Use these commands:
 
 ## Test proactive HTTP routes
 
-Proactive HTTP routes always require an authenticated caller in SDK 1.10.90,
-including in Development and when anonymous message testing is enabled.
-Run with the `Proactive-AzureBot` launch profile and supply a valid bearer token
-for an application allowed by `TokenValidation:AllowedCallers`. Anonymous
-Playground testing can still exercise the message commands, but not these HTTP routes.
+Proactive HTTP routes require an authenticated caller.
+Supply a valid bearer token
+for an application allowed by `TokenValidation:AllowedCallers`.
 
 ### Send an activity to a stored conversation
 
@@ -122,9 +120,10 @@ The conversation receives `This is OnContinueConversation`.
 
 ## Authentication and caller authorization
 
-The proactive HTTP routes always require JWT authentication. Use `Proactive-AzureBot` to register JWT middleware even in Development. `TokenValidation:AllowedCallers` limits non-Azure Bot callers by application ID. Do not use `*` in production.
-
-For local testing only, the default launch profile explicitly sets `AGENTSSDK_ALLOW_ANONYMOUS=true`. Use `Proactive-AzureBot` for authenticated local testing; never enable anonymous access in a deployed service.
+Message and proactive HTTP routes require JWT authentication, including in Development.
+The anonymous Agents Playground is not supported by this sample; use Azure Bot Web Chat
+to test message commands. `TokenValidation:AllowedCallers` limits non-Azure Bot callers
+by application ID. Do not use `*` in production.
 
 ## Production storage
 
@@ -135,7 +134,7 @@ Conversation references contain service and participant identifiers. Apply your 
 ## Troubleshooting
 
 - **Conversation not found:** Send `-s` again. Memory storage was empty or the process restarted.
-- **401 response:** Verify the bearer token, Azure Bot client ID, tenant ID, and `AGENTSSDK_ALLOW_ANONYMOUS` setting.
+- **401 response:** Verify the bearer token, Azure Bot client ID, and tenant ID.
 - **403 response:** Add the caller application ID to `AllowedCallers`.
 - **No proactive message:** Verify the conversation is still valid and the channel service URL is reachable.
 
@@ -146,13 +145,9 @@ Conversation references contain service and participant identifiers. Apply your 
 
 ## Securing your agent
 
-The default launch profile sets `AGENTSSDK_ALLOW_ANONYMOUS=true` for local
-Agents Playground testing only. Use the `-AzureBot` launch profile
-(`AGENTSSDK_ALLOW_ANONYMOUS=false`) to enable JWT token validation, including in
-Development. Configure `TokenValidation:Audiences` and `TokenValidation:TenantId`
-with your Azure Bot client ID and tenant ID. Outside launch profiles, authentication
-is required unless anonymous access is explicitly enabled; never enable anonymous
-access on a deployed agent.
+The sample requires JWT token validation in every environment. Configure
+`TokenValidation:Audiences` and `TokenValidation:TenantId` with your Azure Bot client
+ID and tenant ID.
 
 Outbound host validation is opt-in in this sample (`OutboundHostValidator:Enabled` is
 `false`). Before deployment, set `Enabled` to `true`, review

@@ -5,15 +5,6 @@
       "launchBrowser": false,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "AGENTSSDK_ALLOW_ANONYMOUS": "true"
-      },
-      "applicationUrl": "https://localhost:3979;http://localhost:3978"
-    },
-    "Proactive-AzureBot": {
-      "commandName": "Project",
-      "launchBrowser": false,
-      "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
         "AGENTSSDK_ALLOW_ANONYMOUS": "false"
       },
       "applicationUrl": "https://localhost:3979;http://localhost:3978"
