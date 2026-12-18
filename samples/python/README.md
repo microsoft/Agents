@@ -17,34 +17,3 @@
 |Entra Agent ID Sidecar|Simple agent using the Microsoft Entra Agent ID sidecar for Agents SDK authentication|[entra-agent-id-sidecar](entra-agent-id-sidecar/README.md)|
 |Build Genie Retrieval Agent|Retrieves SharePoint content with the signed-in user's delegated permissions.|[Build Genie Retrieval Agent](retrieval-agent/README.md)|
 |Proactive|Sends messages to existing conversations from in-code and HTTP triggers|[proactive](proactive/README.md)|
-
-## Important Notice - Import Changes
-
-> **⚠️ Breaking Change**: Recent updates have changed the Python import structure from `microsoft.agents` to `microsoft_agents` (using underscores instead of dots). Please update your imports accordingly.
-
-### Import Examples
-
-```python
-# Activity types and models
-from microsoft_agents.activity import Activity
-
-# Core hosting functionality
-from microsoft_agents.hosting.core import TurnContext
-
-# aiohttp hosting
-from microsoft_agents.hosting.aiohttp import start_agent_process
-
-# Teams-specific functionality (compatible only with activity handler)
-from microsoft_agents.hosting.teams import TeamsActivityHandler
-
-# Azure Blob storage
-from microsoft_agents.storage.blob import BlobStorage
-
-# CosmosDB storage
-from microsoft_agents.storage.cosmos import CosmosDbStorage
-
-# MSAL authentication
-from microsoft_agents.authentication.msal import MsalAuth
-
-# Copilot Studio client
-from microsoft_agents.copilotstudio.client import CopilotClient

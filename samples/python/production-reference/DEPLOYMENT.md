@@ -6,8 +6,11 @@ Select the intended Azure public-cloud subscription/tenant first.
 
 ## Build and provision
 
-From this sample directory, install the released packages and run the local
-checks in README.md, then build and provision:
+From this sample directory, install the SDK 1.11.0 packages and run the local
+checks in README.md, then build and provision. When validating with a local
+wheel set, set `PIP_FIND_LINKS` to its directory so both installation and the
+packaging subprocess can resolve those wheels. Do not promote a preview
+validation artifact as a production-verified release.
 
 ```powershell
 .venv/Scripts/python -m pytest -q
@@ -27,7 +30,7 @@ when the selected traffic profile requires it.
 The template creates a Linux Python 3.12 App Service, user-assigned managed
 identity, Azure Bot Web Chat, private-access Blob container, Blob data role,
 Application Insights and Log Analytics. It sets `PORT=8000` and startup
-`python -m src.main`. Packaging downloads the released SDK wheels and all external
+`python -m src.main`. Packaging downloads the selected SDK wheels and all external
 dependencies for Linux Python 3.12, then includes those wheels and a hash-checked
 requirements file. Remote build installs with `--no-index --require-hashes` from
 that retained wheel set. Packaging fails if a compatible binary wheel is unavailable.
@@ -39,13 +42,13 @@ APP_ENV=production
 PORT=8000
 CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTID=<user-assigned identity client ID>
 CONNECTIONS__SERVICE_CONNECTION__SETTINGS__TENANTID=<identity tenant ID>
-Storage__ServiceUrl=https://<account>.blob.core.windows.net/
-Storage__Container=agents-production-reference-state
+STORAGE__SERVICEURL=https://<account>.blob.core.windows.net/
+STORAGE__CONTAINER=agents-production-reference-state
 APPLICATIONINSIGHTS_CONNECTION_STRING=<monitor connection string>
 SCM_DO_BUILD_DURING_DEPLOYMENT=true
 ```
 
-Do not configure `CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTSECRET` or `Storage__ConnectionString` in production.
+Do not configure `CONNECTIONS__SERVICE_CONNECTION__SETTINGS__CLIENTSECRET` or `STORAGE__CONNECTIONSTRING` in production.
 Save the artifact hash, SDK package versions and dependency/build evidence in deployment
 records. Retain the exact artifact: source requirements allow supported ranges,
 while the deployed artifact locks every resolved dependency and its hash.
