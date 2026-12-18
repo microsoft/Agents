@@ -26,10 +26,10 @@ messages and other channels are outside this reference's boundary.
 
 ## SDK packages and local setup
 
-Install Python 3.12. The sample targets the upcoming Microsoft Agents packages
-`1.10.0`. Until publication, use matching preview packages from the SDK
-checkout/build; the pip commands below require those packages to be available.
-See the [shared configuration guide](../README.md#sdk-110-configuration).
+Install Python 3.12. The sample targets Microsoft Agents packages `1.11.0`.
+If these are not available from your package feed, use matching wheels from the
+SDK checkout/build.
+See the [shared configuration guide](../README.md#sdk-111-configuration).
 Validated application settings are used to construct one SDK root configuration
 for connections, authorization, and JWT middleware. The host owns the adapter;
 `AgentApplication` does not.

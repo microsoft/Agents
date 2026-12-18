@@ -6,10 +6,12 @@ from os import environ
 from dotenv import load_dotenv
 
 from microsoft_agents.hosting.core import (
+    ApplicationOptions,
     Authorization,
     TurnContext,
     MemoryStorage,
     AgentApplication,
+    OutboundHostValidator,
     TurnState,
     MemoryStorage,
 )
@@ -30,11 +32,16 @@ agents_sdk_config = load_configuration_from_env(environ)
 # Create storage and connection manager
 STORAGE = MemoryStorage()
 CONNECTION_MANAGER = MsalConnectionManager(config=agents_sdk_config)
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
 AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 
 AGENT_APP = AgentApplication[TurnState](
-    storage=STORAGE, authorization=AUTHORIZATION
+    options=ApplicationOptions.from_config(agents_sdk_config),
+    storage=STORAGE,
+    authorization=AUTHORIZATION,
 )
 
 # just for testing

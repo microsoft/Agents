@@ -10,10 +10,10 @@ application permission or tenant-wide application-permission grant.
 
 ## Prerequisites
 
-- Matching Agents SDK 1.10.0 preview packages until the release is published;
-  see the [shared configuration guide](../README.md#sdk-110-configuration).
+- Matching Agents SDK 1.11.0 packages;
+  see the [shared configuration guide](../README.md#sdk-111-configuration).
   The Docker build also requires these packages to be available to pip.
-- Python 3.10 or later
+- Python 3.11 or later
 - Docker Desktop with Docker Compose
 - [Dev Tunnels CLI](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started)
 - An Agent Identity Blueprint application

@@ -13,11 +13,13 @@ from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.authentication.msal import MsalConnectionManager
 
 from microsoft_agents.hosting.core import (
+    ApplicationOptions,
     Authorization,
     AgentApplication,
     TurnState,
     TurnContext,
     MemoryStorage,
+    OutboundHostValidator,
 )
 from microsoft_agents.activity import (
     load_configuration_from_env,
@@ -42,11 +44,16 @@ agents_sdk_config = load_configuration_from_env(environ)
 
 STORAGE = MemoryStorage()
 CONNECTION_MANAGER = MsalConnectionManager(config=agents_sdk_config)
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
 AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 
 AGENT_APP = AgentApplication[TurnState](
-    storage=STORAGE, authorization=AUTHORIZATION
+    options=ApplicationOptions.from_config(agents_sdk_config),
+    storage=STORAGE,
+    authorization=AUTHORIZATION,
 )
 
 AZURE_OPENAI_ENDPOINT = required_environment_variable(

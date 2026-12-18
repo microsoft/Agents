@@ -41,5 +41,5 @@ def start_server(
     run_app(
         app,
         host=environ.get("HOST", "127.0.0.1"),
-        port=int(environ.get("PORT", "3978")),
+        port=config.get_int("PORT", default=3978),
     )

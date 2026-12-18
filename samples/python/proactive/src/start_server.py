@@ -180,5 +180,5 @@ def start_server(
     web.run_app(
         create_app(agent_application, adapter, config),
         host=environ.get("HOST", "localhost"),
-        port=int(environ.get("PORT", "3978")),
+        port=config.get_int("PORT", default=3978),
     )

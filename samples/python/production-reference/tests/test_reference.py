@@ -79,11 +79,43 @@ def test_production_requires_configuration(key):
         ("CONNECTIONSMAP__0__CONNECTION", "wrong"),
         ("OutboundHostValidator__Enabled", "false"),
         ("OutboundHostValidator__Hosts", "evil.test"),
+        ("OUTBOUNDHOSTVALIDATOR__HOSTS__0", "evil.test"),
+        ("OUTBOUNDHOSTVALIDATOR__HOSTS__1", "evil.test"),
+        ("OUTBOUNDHOSTVALIDATOR__INCLUDEDEFAULTMICROSOFTHOSTS", "true"),
+        ("TOKENVALIDATION__AUDIENCES__0", TENANT_ID),
+        ("TOKENVALIDATION__TENANTID", CLIENT_ID),
+        ("TOKENVALIDATION__ANONYMOUSALLOWED", "true"),
     ],
 )
 def test_unsafe_configuration_rejected(key, value):
     with pytest.raises(ValueError):
         load_config({**production_env(), key: value})
+
+
+def test_development_binds_uppercase_sdk_settings():
+    config = load_config(
+        {
+            "APP_ENV": "development",
+            "STORAGE__CONNECTIONSTRING": "UseDevelopmentStorage=true",
+            "STORAGE__CONTAINER": "custom-state",
+            "TOKENVALIDATION__AUDIENCES__0": CLIENT_ID,
+            "TOKENVALIDATION__TENANTID": TENANT_ID,
+            "OUTBOUNDHOSTVALIDATOR__ENABLED": "true",
+            "OUTBOUNDHOSTVALIDATOR__HOSTS__0": "files.example.com",
+            "AGENTAPPLICATION__STARTTYPINGTIMER": "true",
+            "AGENTAPPLICATION__REMOVERECIPIENTMENTION": "true",
+        }
+    )
+    agent, adapter, sdk_config = create_agent(config, MemoryStorage(), Telemetry())
+    policy = TokenValidationConfig.from_config(sdk_config)
+    assert sdk_config is config.sdk_config
+    assert config.blob_container == "custom-state"
+    assert policy.audiences == [CLIENT_ID]
+    assert policy.tenant_id == TENANT_ID
+    assert agent.options.start_typing_timer
+    assert agent.options.remove_recipient_mention
+    assert adapter._host_validator.is_allowed("https://files.example.com/file")
+    assert not adapter._host_validator.is_allowed("https://other.example.com/file")
 
 
 def test_capture_flow_and_invalid_impact():
@@ -150,9 +182,8 @@ async def test_probes_and_authentication(aiohttp_client):
 
 
 async def test_dependency_failure_keeps_liveness(aiohttp_client):
-    storage = SimpleNamespace(
-        write=AsyncMock(side_effect=RuntimeError("secret")), delete=AsyncMock()
-    )
+    storage = MemoryStorage()
+    storage.write = AsyncMock(side_effect=RuntimeError("secret"))
     client, _, _ = await make_client(aiohttp_client, storage)
     assert (await client.get("/health/live")).status == 200
     response = await client.get("/health/ready")

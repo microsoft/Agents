@@ -2,66 +2,29 @@
 # Licensed under the MIT License.
 
 from microsoft_agents.activity import ActivityTypes
-from microsoft_agents.activity.config import load_configuration_from_env
 from microsoft_agents.authentication.msal import MsalConnectionManager
 from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.hosting.core import (
     AgentApplication,
+    ApplicationOptions,
     Authorization,
     OutboundHostValidator,
 )
-from microsoft_agents.hosting.core.authorization import AuthTypes
 
 from .issue_capture import advance_issue_capture
 
 
 def create_agent(config, storage, telemetry):
-    sdk_config = load_configuration_from_env(
-        {
-            "Connections": {
-                "SERVICE_CONNECTION": {
-                    "Settings": {
-                        "ClientId": config.client_id or None,
-                        "TenantId": config.tenant_id or None,
-                        "AuthType": (
-                            AuthTypes.user_managed_identity
-                            if config.production
-                            else AuthTypes.client_secret
-                        ),
-                        "ClientSecret": config.client_secret or None,
-                        "Anonymous_Allowed": not config.production,
-                        "Validate_Issuer": config.production,
-                        "Issuers": ["https://api.botframework.com"],
-                    }
-                }
-            },
-            "ConnectionsMap": [
-                {
-                    "ServiceUrl": "*",
-                    "Connection": "SERVICE_CONNECTION",
-                    "Audience": config.client_id,
-                }
-            ],
-            "TokenValidation": {
-                "Audiences": [config.client_id] if config.client_id else [],
-                "Anonymous_Allowed": not config.production,
-            },
-        }
-    )
+    sdk_config = config.sdk_config
     connections = MsalConnectionManager(config=sdk_config)
     adapter = CloudAdapter(
         connection_manager=connections,
-        host_validator=OutboundHostValidator(
-            enabled=config.production,
-            hosts=["webchat.botframework.com"],
-            include_default_microsoft_hosts=False,
-        ),
+        host_validator=OutboundHostValidator.from_config(sdk_config),
     )
     agent = AgentApplication(
+        options=ApplicationOptions.from_config(sdk_config),
         storage=storage,
         authorization=Authorization(storage, connections, config=sdk_config),
-        start_typing_timer=False,
-        remove_recipient_mention=False,
     )
 
     @agent.after_turn

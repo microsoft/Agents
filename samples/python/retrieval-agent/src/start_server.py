@@ -1,8 +1,6 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License.
 
-from os import environ
-
 from aiohttp.web import Application, Request, Response, run_app
 from microsoft_agents.hosting.aiohttp import (
     CloudAdapter,
@@ -26,4 +24,4 @@ def start_server(
     app["agent_configuration"] = config
     app["agent_app"] = agent_application
     app["adapter"] = adapter
-    run_app(app, host="localhost", port=int(environ.get("PORT", "3978")))
+    run_app(app, host="localhost", port=config.get_int("PORT", default=3978))

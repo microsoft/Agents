@@ -6,15 +6,15 @@ This Agent Sample is intended to introduce you to the basic operation of the Mic
 
 ## Prerequisites
 
-- [Python](https://www.python.org/) version 3.10 or higher
+- [Python](https://www.python.org/) version 3.11 or higher
 - [dev tunnel](https://learn.microsoft.com/azure/developer/dev-tunnels/get-started?tabs=windows) (for local development)
 
 ## Local Setup
 
 ### Configuration
 
-This sample requires the upcoming SDK 1.10.0. See the shared
-[configuration guide](../README.md#sdk-110-configuration) for preview availability,
+This sample requires SDK 1.11.0 or later. See the shared
+[configuration guide](../README.md#sdk-111-configuration) for package availability,
 typed settings, and migration from deprecated APIs. `src/agent.py` loads one root
 configuration; `src/main.py` passes it and the adapter explicitly to the host.
 

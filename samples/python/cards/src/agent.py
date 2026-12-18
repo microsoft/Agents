@@ -8,10 +8,12 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from microsoft_agents.hosting.core import (
+    ApplicationOptions,
     Authorization,
     TurnContext,
     MemoryStorage,
     AgentApplication,
+    OutboundHostValidator,
     TurnState,
     MessageFactory,
 )
@@ -33,11 +35,16 @@ with (Path(__file__).parent / "resources" / "adaptive_card.json").open(
 # Create storage and connection manager
 STORAGE = MemoryStorage()
 CONNECTION_MANAGER = MsalConnectionManager(config=agents_sdk_config)
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
 AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 
 AGENT_APP = AgentApplication[TurnState](
-    storage=STORAGE, authorization=AUTHORIZATION
+    options=ApplicationOptions.from_config(agents_sdk_config),
+    storage=STORAGE,
+    authorization=AUTHORIZATION,
 )
 
 
@@ -79,4 +86,3 @@ async def on_message(context: TurnContext, _state: TurnState):
             "This sample is only for testing Cards using CardFactory methods. "
             "Please refer to other samples to test out more functionalities."
         )
-

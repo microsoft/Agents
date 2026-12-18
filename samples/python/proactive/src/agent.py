@@ -14,6 +14,7 @@ from microsoft_agents.hosting.core import (
     AgentApplication,
     Authorization,
     MemoryStorage,
+    OutboundHostValidator,
     TurnContext,
     TurnState,
 )
@@ -25,14 +26,17 @@ agents_sdk_config = load_configuration_from_env(environ)
 
 STORAGE = MemoryStorage()
 CONNECTION_MANAGER = MsalConnectionManager(config=agents_sdk_config)
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
 AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 
+APPLICATION_OPTIONS = ApplicationOptions.from_config(agents_sdk_config)
+APPLICATION_OPTIONS.proactive = ProactiveOptions(storage=STORAGE)
 AGENT_APP = AgentApplication[TurnState](
-    options=ApplicationOptions(
-        storage=STORAGE,
-        proactive=ProactiveOptions(storage=STORAGE),
-    ),
+    options=APPLICATION_OPTIONS,
+    storage=STORAGE,
     authorization=AUTHORIZATION,
 )
 

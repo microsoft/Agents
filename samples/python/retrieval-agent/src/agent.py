@@ -13,9 +13,11 @@ from microsoft_agents.authentication.msal import MsalConnectionManager
 from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.hosting.core import (
     AgentApplication,
+    ApplicationOptions,
     Authorization,
     MemoryStorage,
     MessageFactory,
+    OutboundHostValidator,
     TurnContext,
     TurnState,
 )
@@ -28,11 +30,16 @@ load_dotenv()
 configuration = load_configuration_from_env(environ)
 storage = MemoryStorage()
 connection_manager = MsalConnectionManager(config=configuration)
-adapter = CloudAdapter(connection_manager=connection_manager)
+host_validator = OutboundHostValidator.from_config(configuration)
+adapter = CloudAdapter(
+    connection_manager=connection_manager, host_validator=host_validator
+)
 authorization = Authorization(storage, connection_manager, config=configuration)
 get_retrieval_options()
 AGENT_APP = AgentApplication[TurnState](
-    storage=storage, authorization=authorization
+    options=ApplicationOptions.from_config(configuration),
+    storage=storage,
+    authorization=authorization,
 )
 
 

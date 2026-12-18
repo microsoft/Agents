@@ -4,11 +4,10 @@
 # enable logging for Microsoft Agents library
 # for more information, see README.md for Quickstart Agent
 import logging
+
 ms_agents_logger = logging.getLogger("microsoft_agents")
 ms_agents_logger.addHandler(logging.StreamHandler())
 ms_agents_logger.setLevel(logging.INFO)
-
-from os import environ
 
 from microsoft_agents.hosting.core import AgentApplication
 from microsoft_agents.hosting.aiohttp import (
@@ -44,6 +43,10 @@ APP["agent_app"] = AGENT_APP
 APP["adapter"] = ADAPTER
 
 try:
-    run_app(APP_WRAPPER, host="localhost", port=environ.get("PORT", 3978))
+    run_app(
+        APP_WRAPPER,
+        host="localhost",
+        port=agents_sdk_config.get_int("PORT", default=3978),
+    )
 except Exception as error:
     raise error

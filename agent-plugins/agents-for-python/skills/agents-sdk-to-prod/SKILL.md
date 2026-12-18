@@ -114,6 +114,9 @@ without losing the selected boundary, decisions, statuses, or next phase.
 - For SDK 1.10+, reuse the root `Configuration` from
   `load_configuration_from_env` with connection managers and `Authorization`
   through `config=`, and with aiohttp's `app["agent_configuration"]`.
+  Construct `AgentApplication` with
+  `options=ApplicationOptions.from_config(config)` using that same root;
+  passing `config=config` alone does not bind nested application options.
   Bind inbound policy with `TokenValidationConfig` and `JwtConnectionSettings`;
   set `validate_issuer=True`, require exact audiences and expiration, disable
   anonymous production access, and select the expected token family, tenant and
@@ -133,9 +136,20 @@ without losing the selected boundary, decisions, statuses, or next phase.
   `claims_identity` issuer to equal `https://api.botframework.com` after JWT
   validation and before adapter processing. Other profiles need their own issuer
   policy; do not apply this Bot-only restriction to trusted-app endpoints.
+- For SDK 1.11+, `TokenValidationConfig.allowed_callers` filters verified `azp`
+  claims, falling back to `appid` only when `azp` is absent. Matching ignores
+  case; an empty policy or `*` is unrestricted. Public/government Bot Framework
+  issuers are exempt from this extra filter, not JWT validation. Keep separate
+  administrative-route authorization where required.
 - Pass `OutboundHostValidator` explicitly to `CloudAdapter`. Confirm downloader
   support before sharing it; host suffix validation alone does not provide DNS or
   arbitrary-client protection.
+  For SDK 1.11+, bind it with `OutboundHostValidator.from_config(config)` from
+  the same root and pass it through `host_validator=`. Production requires an
+  enabled, least-privilege policy: omitted `Enabled` with nonempty `Hosts`
+  enables enforcement, while explicit `Enabled=false` disables it.
+  Explicitly allow required tenant/account storage hosts; SharePoint and Blob
+  domains are no longer in the default allowlist.
 - Use the Blob service URL (not container URL) with `BlobStorageConfig` and async
   credentials. The released SDK overwrites state unconditionally; use the reference's
   ETag wrapper or an equivalent durable concurrency-safe provider when needed.

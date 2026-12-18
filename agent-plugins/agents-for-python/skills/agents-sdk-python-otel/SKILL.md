@@ -330,6 +330,17 @@ default-connection configuration accessor or provider `.configuration`.
 Read provider settings from `.config`. Standard OTEL environment variables
 remain separate from the SDK configuration loader.
 
+Construct `AgentApplication` with
+`options=ApplicationOptions.from_config(agents_sdk_config)`; passing only
+`config=agents_sdk_config` does not bind nested application options.
+For SDK 1.11+, bind outbound policy with
+`OutboundHostValidator.from_config(agents_sdk_config)` and pass it to
+`CloudAdapter` through `host_validator=`. Preserve the application's intended
+policy: validation is opt-in, nonempty `Hosts` enables it when `Enabled` is
+omitted, and explicit `Enabled=false` disables it. This policy does not cover
+independently created telemetry exporter clients. Keep the core/hosting imports
+needed for these bindings below provider initialization.
+
 ### 5. Instrument the libraries the app uses
 
 For zero-code instrumentation, install only the applicable instrumentation

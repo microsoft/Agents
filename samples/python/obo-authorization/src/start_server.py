@@ -1,4 +1,3 @@
-from os import environ
 from microsoft_agents.activity.config import Configuration
 from microsoft_agents.hosting.core import AgentApplication
 from microsoft_agents.hosting.aiohttp import (
@@ -27,6 +26,6 @@ def start_server(
     APP["adapter"] = adapter
 
     try:
-        run_app(APP, host="localhost", port=environ.get("PORT", 3978))
+        run_app(APP, host="localhost", port=config.get_int("PORT", default=3978))
     except Exception as error:
         raise error

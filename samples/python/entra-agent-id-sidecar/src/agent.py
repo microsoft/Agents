@@ -12,9 +12,11 @@ from microsoft_agents.authentication.entra_auth_sidecar import SidecarAuth
 from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.hosting.core import (
     AgentApplication,
+    ApplicationOptions,
     Authorization,
     ConnectionManager,
     MemoryStorage,
+    OutboundHostValidator,
     TurnContext,
     TurnState,
 )
@@ -35,9 +37,13 @@ CONNECTION_MANAGER = ConnectionManager(
     config=agents_sdk_config,
 )
 SIDECAR_AUTH = CONNECTION_MANAGER.get_default_connection()
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
 AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 AGENT_APP = AgentApplication[TurnState](
+    options=ApplicationOptions.from_config(agents_sdk_config),
     storage=STORAGE,
     authorization=AUTHORIZATION,
 )

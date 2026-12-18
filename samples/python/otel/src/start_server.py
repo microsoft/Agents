@@ -1,7 +1,6 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License.
 
-from os import environ
 import logging
 
 from microsoft_agents.activity.config import Configuration
@@ -43,4 +42,4 @@ def start_server(
     APP["agent_app"] = agent_application
     APP["adapter"] = adapter
 
-    web.run_app(APP, host="localhost", port=int(environ.get("PORT", 3978)))
+    web.run_app(APP, host="localhost", port=config.get_int("PORT", default=3978))
