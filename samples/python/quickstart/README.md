@@ -13,9 +13,7 @@ This Agent Sample is intended to introduce you to the basic operation of the Mic
 
 ### Configuration
 
-This sample requires SDK 1.11.0 or later. See the shared
-[configuration guide](../README.md#sdk-111-configuration) for package availability,
-typed settings, and migration from deprecated APIs. `src/agent.py` loads one root
+This sample requires SDK 1.11.0 or later. `src/agent.py` loads one root
 configuration; `src/main.py` passes it and the adapter explicitly to the host.
 
 1. [Create an Azure Bot](https://aka.ms/AgentsSDK-CreateBot)

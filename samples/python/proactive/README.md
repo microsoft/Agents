@@ -16,8 +16,7 @@ This sample shows how an agent sends a message when no user activity starts the 
 
 ## Prerequisites
 
-- Agents SDK 1.11.0 packages; see the
-  [shared configuration guide](../README.md#sdk-111-configuration).
+- Agents SDK 1.11.0 packages.
 - [Python 3.11 or later](https://www.python.org/downloads/)
 - An Azure subscription
 - An [Azure Bot](https://github.com/microsoft/Agents/blob/main/docs/HowTo/azurebot-create-single-secret.md) with a client ID, client secret, and tenant ID

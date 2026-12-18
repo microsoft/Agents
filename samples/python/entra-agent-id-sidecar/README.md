@@ -10,8 +10,7 @@ application permission or tenant-wide application-permission grant.
 
 ## Prerequisites
 
-- Matching Agents SDK 1.11.0 packages;
-  see the [shared configuration guide](../README.md#sdk-111-configuration).
+- Matching Agents SDK 1.11.0 packages.
   The Docker build also requires these packages to be available to pip.
 - Python 3.11 or later
 - Docker Desktop with Docker Compose

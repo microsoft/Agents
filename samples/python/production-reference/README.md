@@ -29,7 +29,6 @@ messages and other channels are outside this reference's boundary.
 Install Python 3.12. The sample targets Microsoft Agents packages `1.11.0`.
 If these are not available from your package feed, use matching wheels from the
 SDK checkout/build.
-See the [shared configuration guide](../README.md#sdk-111-configuration).
 Validated application settings are used to construct one SDK root configuration
 for connections, authorization, and JWT middleware. The host owns the adapter;
 `AgentApplication` does not.
