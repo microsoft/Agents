@@ -354,7 +354,7 @@ The Agents Playground lets you test locally without deploying to Azure.
 
 **Install:**
 ```bash
-npm install -g agentsplayground
+npm install -g @microsoft/m365agentsplayground
 ```
 
 **Run against an anonymous agent:**

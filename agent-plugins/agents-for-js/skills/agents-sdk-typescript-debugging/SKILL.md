@@ -229,7 +229,7 @@ The Agents Playground acts as a mock connector and channel client. It lets you t
 
 **Install:**
 ```bash
-npm install -g agentsplayground
+npm install -g @microsoft/m365agentsplayground
 ```
 
 **Run against an anonymous agent (no `.env` needed):**
