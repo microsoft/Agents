@@ -1,99 +1,84 @@
 # Copyright (c) Microsoft Corporation. All rights reserved.
 # Licensed under the MIT License.
 
+"""Typed activity and card helpers for the reminder agent."""
+
 from typing import Any
 
-from microsoft_agents.activity import Activity, CardAction, SuggestedActions
+from microsoft_agents.activity import (
+    Activity,
+    ActivityTypes,
+    Attachment,
+    CardAction,
+    Entity,
+    SuggestedActions,
+)
 from microsoft_agents.hosting.core import TurnContext
+from microsoft_agents.hosting.msteams import TeamsTurnContext
 
 
-def is_targeted(activity: Activity) -> bool:
-    recipient = activity.recipient
-    # Teams marks the recipient of a slash-command message with this extra field.
-    return bool(recipient and recipient.properties.get("isTargeted"))
-
-
-def _activity(payload: dict[str, Any]) -> Activity:
-    return Activity.model_validate(payload)
-
-
-def _targeted_payload(
-    context: TurnContext, *, text: str | None = None, card: dict[str, Any] | None = None
-) -> dict[str, Any]:
-    activity = context.activity
-    sender = activity.from_property
-    recipient_id = (sender.id or "") if sender else ""
-    recipient_name = (sender.name or "") if sender else ""
-    conversation = activity.conversation
-    shared = not conversation or conversation.conversation_type != "personal"
-    entities: list[dict[str, Any]] = (
-        [{"type": "activityTreatment", "treatment": "targeted"}] if shared else []
-    )
-    if shared and is_targeted(activity) and activity.id:
-        entities.append(
-            {"type": "targetedMessageInfo", "targetedMessageId": activity.id}
-        )
-    payload: dict[str, Any] = {
-        "type": "message",
-        "recipient": {"id": recipient_id, "name": recipient_name},
-        "entities": entities,
-    }
-    if text is not None:
-        payload["text"] = text
-    if card is not None:
-        payload["attachments"] = [
-            {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "content": card,
-            }
-        ]
-    return payload
-
-
-def _card(body: list[dict[str, Any]], actions: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "type": "AdaptiveCard",
-        "version": "1.5",
-        "body": body,
-        "actions": actions,
-    }
-
-
-def _action(title: str, verb: str, data: dict[str, Any]) -> dict[str, Any]:
-    return {"type": "Action.Execute", "title": title, "verb": verb, "data": data}
-
-
-def _format_span(seconds: float) -> str:
-    total = round(seconds)
-    if total >= 3600:
-        return f"{total // 3600}h {(total % 3600) // 60}m"
-    if total >= 60:
-        return f"{total // 60}m {total % 60}s"
-    return f"{total}s"
+def is_targeted(context: TeamsTurnContext) -> bool:
+    return context.activity.is_recipient_targeted()
 
 
 def _commands(user_id: str | None, entries: list[tuple[str, str]]) -> SuggestedActions:
-    # Action.Submit chips raise an invoke without posting a visible message.
     actions = [
-        CardAction.model_construct(
-            type="Action.Submit", title=title, value={"command": command}
-        )
+        CardAction(type="Action.Submit", title=title, value={"command": command})
         for title, command in entries
     ]
-    return SuggestedActions.model_construct(
-        to=[user_id] if user_id else [], actions=actions
+    return SuggestedActions(to=[user_id] if user_id else [], actions=actions)
+
+
+async def send_message(
+    context: TurnContext,
+    application: Any,
+    *,
+    text: str | None = None,
+    card: dict[str, Any] | None = None,
+    suggested_actions: SuggestedActions | None = None,
+    ai_generated: bool = False,
+) -> None:
+    attachments = (
+        [
+            Attachment(
+                content_type="application/vnd.microsoft.card.adaptive",
+                content=card,
+            )
+        ]
+        if card is not None
+        else None
     )
+    fields: dict[str, Any] = {}
+    if text is not None:
+        fields["text"] = text
+    if attachments is not None:
+        fields["attachments"] = attachments
+    if suggested_actions is not None:
+        fields["suggested_actions"] = suggested_actions
+    if ai_generated:
+        fields["entities"] = [
+            Entity(
+                type="https://schema.org/Message",
+                additionalType=["AIGeneratedContent"],
+            )
+        ]
+    activity = Activity(type=ActivityTypes.message, **fields)
+    conversation = context.activity.conversation
+    if conversation and conversation.conversation_type == "personal":
+        await context.send_activity(activity)
+        return
+
+    activity.recipient = context.activity.from_property
+    teams_context = TeamsTurnContext(context, application)
+    await teams_context.send_targeted_activity(activity, activity.recipient)
 
 
-async def _send_invoke_response(
+async def send_invoke_response(
     context: TurnContext, body: dict[str, Any] | None = None
 ) -> None:
+    value = {"status": 200}
+    if body is not None:
+        value["body"] = body
     await context.send_activity(
-        _activity(
-            {
-                "type": "invokeResponse",
-                "value": {"status": 200, **({"body": body} if body else {})},
-            }
-        )
+        Activity(type="invokeResponse", value=value)
     )

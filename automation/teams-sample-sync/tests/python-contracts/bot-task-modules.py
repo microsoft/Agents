@@ -6,7 +6,7 @@
 import unittest
 from urllib.request import urlopen
 
-from harness import dispatch, invoke_response, sample_application, sample_http
+from harness import HostingContracts, dispatch, invoke_response, sample_application, sample_http
 
 
 class DialogContracts(unittest.IsolatedAsyncioTestCase):

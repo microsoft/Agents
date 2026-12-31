@@ -2,34 +2,48 @@
 # Licensed under the MIT License.
 
 from os import environ
-from microsoft_agents.hosting.core import AgentApplication, AgentAuthConfiguration
+from pathlib import Path
+
+from aiohttp import web
+from dotenv import load_dotenv
+from microsoft_agents.activity import load_configuration_from_env
+from microsoft_agents.authentication.msal import MsalConnectionManager
 from microsoft_agents.hosting.aiohttp import (
-    start_agent_process,
-    jwt_authorization_middleware,
     CloudAdapter,
+    jwt_authorization_decorator,
+    start_agent_process,
 )
-from aiohttp.web import Request, Response, Application, run_app
+from microsoft_agents.hosting.core import AuthTypes
+
+from .agent import create_agent
 
 
-def start_server(
-    agent_application: AgentApplication, auth_configuration: AgentAuthConfiguration
-):
-    async def entry_point(req: Request) -> Response:
-        agent: AgentApplication = req.app["agent_app"]
-        adapter: CloudAdapter = req.app["adapter"]
-        return await start_agent_process(
-            req,
-            agent,
-            adapter,
-        )
+async def readiness(_request: web.Request) -> web.Response:
+    return web.Response(text="Agent is ready.")
 
-    APP = Application(middlewares=[jwt_authorization_middleware])
-    APP.router.add_post("/api/messages", entry_point)
-    APP["agent_configuration"] = auth_configuration
-    APP["agent_app"] = agent_application
-    APP["adapter"] = agent_application.adapter
 
-    try:
-        run_app(APP, host="localhost", port=environ.get("PORT", 3978))
-    except Exception as error:
-        raise error
+def create_web_app() -> web.Application:
+    configuration = load_configuration_from_env(environ)
+    connections = MsalConnectionManager(**configuration)
+    settings = connections.get_default_connection_configuration()
+    if settings.AUTH_TYPE == AuthTypes.client_secret and not (
+        settings.client_id and settings.CLIENT_SECRET and settings.tenant_id
+    ):
+        raise ValueError("Configure CLIENTID, CLIENTSECRET and TENANTID for SERVICE_CONNECTION.")
+    adapter = CloudAdapter(connection_manager=connections)
+    agent = create_agent(configuration, connections)
+    app = web.Application()
+    app["agent_configuration"] = settings
+    app.router.add_get("/", readiness)
+
+    @jwt_authorization_decorator
+    async def messages(request: web.Request) -> web.StreamResponse:
+        return await start_agent_process(request, agent, adapter)
+
+    app.router.add_post("/api/messages", messages)
+    return app
+
+
+def start_server() -> None:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    web.run_app(create_web_app(), port=int(environ.get("PORT", "3978")))

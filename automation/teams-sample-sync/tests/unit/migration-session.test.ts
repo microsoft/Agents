@@ -7,6 +7,121 @@ import { assertOutcomeMatchesSampleChanges, runMigrationSession } from '../../sr
 import { FakeSession, validation } from '../fixtures/migration-session.js'
 
 describe('migration session', () => {
+  for (const language of ['dotnet', 'js', 'python'] as const) {
+    it(`keeps the ${language} migration deadline bounded at its language budget`, async (context) => {
+      const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
+      const session = new FakeSession([])
+      let aborted = false
+      session.send = async () => new Promise<string>(() => {})
+      session.abort = async () => {
+        aborted = true
+      }
+      context.mock.timers.enable({ apis: ['setTimeout'] })
+      const failure = assert.rejects(runMigrationSession({
+        language,
+        sample: 'sample-a',
+        contextFile: '.sync/context/sync-context.json',
+        output,
+        session,
+        validate: async () => validation(true, 'unused'),
+      }), /Per-sample migration deadline exceeded/)
+      try {
+        context.mock.timers.tick(30 * 60_000 - 1)
+        assert.equal(aborted, false)
+        if (language === 'python') {
+          context.mock.timers.tick(1)
+          assert.equal(aborted, false, 'Python dependency work may outlast the other language budget')
+          context.mock.timers.tick(30 * 60_000)
+        } else {
+          context.mock.timers.tick(1)
+        }
+        await failure
+        assert.equal(aborted, true)
+        assert.equal(session.writable, false)
+      } finally {
+        context.mock.timers.tick(60 * 60_000)
+        await failure
+        context.mock.timers.reset()
+        rmSync(output, {
+          recursive: true,
+          force: true
+        })
+      }
+    })
+  }
+
+  it('carries the exact saved plan into implementation and deterministic repair', async () => {
+    const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
+    const plan = '## Migration plan\n1. Consolidate the reminder owner and scheduled handles.\n2. Extract card builders.'
+    const session = new FakeSession([
+      plan,
+      '## Self-audit\nOutcome: changed\nSummary: Consolidated reminder ownership.',
+      '## Self-audit\nOutcome: changed\nSummary: Repaired reminder delivery.',
+    ])
+    const results = [validation(false, 'first'), validation(true, 'second')]
+    try {
+      await runMigrationSession({
+        sample: 'sample-a',
+        contextFile: '.sync/context/sync-context.json',
+        output,
+        session,
+        validate: async () => results.shift()!,
+      })
+      const planFile = path.join(output, 'migration-plan.md')
+      const frozenPlan = readFileSync(planFile, 'utf8').trimEnd()
+      assert.equal(frozenPlan, plan)
+      assert.match(session.prompts[0]!, /migration skill's required structure and resource ownership/)
+      for (const prompt of session.prompts.slice(1)) {
+        assert.ok(prompt.includes(frozenPlan), 'The exact frozen plan must accompany implementation and repair')
+        assert.ok(prompt.includes(planFile), 'The implementer must be able to re-open the frozen plan')
+      }
+    } finally {
+      rmSync(output, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
+  it('retains the exact plan during audit recovery and outcome reconciliation', async () => {
+    const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
+    const plan = '## Migration plan\n1. Keep one reminder registry.\n2. Use typed Teams routes.'
+    const session = new FakeSession([
+      plan,
+      'Implementation is complete.',
+      'Implementation and validation are complete.',
+      '## Self-audit\nOutcome: no changes required\nSummary: Existing behavior is preserved.',
+      '## Self-audit\nOutcome: changed\nSummary: Consolidated reminder ownership.',
+    ])
+    try {
+      const result = await runMigrationSession({
+        sample: 'sample-a',
+        contextFile: '.sync/context/sync-context.json',
+        output,
+        session,
+        validate: async () => validation(true, 'ready'),
+        sampleChanges: () => ['samples/dotnet/teams/sample-a/Agent.cs'],
+      })
+      assert.equal(result.outcome, 'changed')
+      assert.deepEqual(session.phases, [
+        'Planning migration',
+        'Implementing frozen migration plan',
+        'Continuing migration implementation',
+        'Repairing self-audit format',
+        'Reconciling migration outcome',
+      ])
+      for (const prompt of session.prompts.slice(1)) {
+        assert.ok(prompt.includes(plan), 'Audit recovery must reconcile the same complete frozen plan')
+        assert.ok(prompt.includes(path.join(output, 'migration-plan.md')))
+      }
+    } finally {
+      rmSync(output, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
   it('requests a concrete summary with write access disabled when the audit omits it', async () => {
     const output = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-session-'))
     const session = new FakeSession([

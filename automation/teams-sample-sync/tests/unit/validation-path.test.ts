@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { protection, targets } from '../../src/config.js'
+import { validationAdapter } from '../../src/languages.js'
 import {
   checkProject,
   checkRestoredPackages,
@@ -19,6 +20,47 @@ const teamsAppIdPlaceholder = '$' + '{{TEAMS_APP_ID}}'
 const botIdPlaceholder = '$' + '{{AAD_APP_CLIENT_ID}}'
 
 describe('sample validation', () => {
+  it('forwards a preparation timeout through the cancellation guard', async () => {
+    const configured = targets(repo)
+    const sampleRoot = mkdtempSync(path.join(os.tmpdir(), 'teams-sync-validation-'))
+    let receivedTimeout: number | undefined
+    try {
+      const result = await validateSample(
+        repo,
+        'sample-a',
+        sampleRoot,
+        configured,
+        configured.samples['agent-targeted-messages']!.manifest,
+        [],
+        configured.packagePolicy.minimumAgentsSdkVersion,
+        {
+          runCommand: async (_command, _args, _cwd, timeoutMs) => {
+            receivedTimeout = timeoutMs
+
+            return []
+          },
+          runHttpSmoke: async () => [],
+        },
+        'code',
+        {
+          ...validationAdapter('dotnet'),
+          validateCode: async (input) => {
+            await input.runtime.runCommand('trusted-python', ['prepare.py'], sampleRoot, 20 * 60_000)
+
+            return {}
+          },
+        }
+      )
+      assert.equal(result.passed, true)
+      assert.equal(receivedTimeout, 20 * 60_000)
+    } finally {
+      rmSync(sampleRoot, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
   it('uses each configured sample manifest directory', () => {
     const configured = targets(repo)
     for (const target of Object.values(configured.samples)) {

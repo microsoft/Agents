@@ -6,7 +6,7 @@
 import json
 import unittest
 
-from harness import dispatch, invoke_response, sample_application
+from harness import HostingContracts, dispatch, invoke_response, sample_application
 
 
 class AiMessageContracts(unittest.IsolatedAsyncioTestCase):

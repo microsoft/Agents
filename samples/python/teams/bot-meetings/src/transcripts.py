@@ -151,7 +151,7 @@ async def get_meeting_transcript(
     content_request.url = _absolute_request_url(graph_client, content_request.url)
     content = await graph_client.request_adapter.send_primitive_async(
         content_request,
-        bytes,
+        "bytes",
         None,
     )
     return content.decode("utf-8") if content else ""

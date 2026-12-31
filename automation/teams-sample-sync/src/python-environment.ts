@@ -51,7 +51,7 @@ export async function preparePythonEnvironment (
     const errors = await runtime.runCommand(tooling.interpreter, [
       '-I', path.join(tooling.repo, 'automation/teams-sample-sync/scripts/python_prepare.py'),
       requestPath, resultPath,
-    ], tooling.repo)
+    ], tooling.repo, 20 * 60_000)
 
     if (errors.length) {
       throw new PythonDependencyError(errors)

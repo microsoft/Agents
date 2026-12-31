@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from harness import dispatch, invoke_response, sample_application
+from harness import HostingContracts, dispatch, invoke_response, sample_application
 
 
 async def query(app, command="wikipediaSearch", text="computers"):

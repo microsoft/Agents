@@ -24,7 +24,7 @@ export { checkManifest, fetchSchema, prepareManifest } from './manifest.js'
 export { cancelValidationProcesses, commandErrors, sanitizedChildEnvironment } from './validation-process.js'
 
 export interface ValidationRuntime {
-  runCommand: (command: string, args: string[], cwd: string) => string[] | Promise<string[]>
+  runCommand: (command: string, args: string[], cwd: string, timeoutMs?: number) => string[] | Promise<string[]>
   runHttpSmoke: (sampleRoot: string, project: string, language?: Language) => Promise<string[]>
   loadSchema?: typeof fetchSchema
 }
@@ -53,9 +53,9 @@ export async function validateSample (
 
   sampleRoot = path.resolve(repo, sampleRoot)
   const generation = currentValidationGeneration()
-  const runCommand: ValidationRuntime['runCommand'] = async (command, args, cwd) => {
+  const runCommand: ValidationRuntime['runCommand'] = async (command, args, cwd, timeoutMs) => {
     assertValidationActive(generation)
-    const failures = await runtime.runCommand(command, args, cwd)
+    const failures = await runtime.runCommand(command, args, cwd, timeoutMs)
     assertValidationActive(generation)
 
     return failures

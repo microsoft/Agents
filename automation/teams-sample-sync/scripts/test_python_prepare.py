@@ -33,7 +33,7 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(environment["SYSTEMROOT"], "Windows")
         self.assertNotIn("GITHUB_TOKEN", environment)
         self.assertTrue(execute.call_args.kwargs["check"])
-        self.assertEqual(execute.call_args.kwargs["timeout"], 180)
+        self.assertEqual(execute.call_args.kwargs["timeout"], 600)
 
     def test_existing_environment_is_never_reused(self):
         with tempfile.TemporaryDirectory() as directory:

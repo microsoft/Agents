@@ -40,6 +40,10 @@ selected samples publish as one coordinated set: if any migration fails, no hand
 Planning fetches `upstream.ref` from `config/targets.yml` into a bare Git repository, so no upstream
 code is checked out in the planning job. Migration jobs use the exact commit selected by the plan.
 A sample's deadline aborts Copilot and cancels validation processes.
+Python has a 60-minute per-sample deadline; .NET and JavaScript/TypeScript retain
+30 minutes. Python dependency commands are bounded at 10 minutes each, with
+20 minutes for the enclosing resolution-and-installation operation. These budgets
+do not change package-source, TLS, hash, write-confinement, or full-validation requirements.
 
 For each changed sample, one persistent Copilot implementation session first creates a Markdown
 migration plan without write permission. The coordinator saves and hashes that plan. The same
@@ -175,7 +179,7 @@ rejects a runtime that differs from the configured patch version.
 
 Python Teams sample CI explicitly discovers `samples/python/teams/*`, while the
 existing immediate Python samples retain their 3.10/current coverage. Teams CI tests
-3.11.14 and current Python; it resolves runtime-specific wheels into temporary hash
+3.11.14 and Python 3.12; it resolves runtime-specific wheels into temporary hash
 locks without editing generated files. This broader compatibility matrix differs from
 the reproducible synchronization runtime. Validate an available generated sample with:
 
@@ -183,6 +187,8 @@ the reproducible synchronization runtime. Validate an available generated sample
 .sync/python-tools/bin/python -I automation/teams-sample-sync/scripts/python_sample_ci.py samples/python/teams/bot-cards automation/teams-sample-sync/tests/python-contracts
 ```
 
+Synchronization CI also runs that seven-sample compatibility matrix for relevant
+automation, skill and workflow changes, even when no generated sample file changed.
 Protected suites use real SDK dispatch with offline service transports. Missing, empty,
 skipped or expected-failure suites fail. Local mocked results do not establish Teams
 installation, permissions, Graph transcript access, file consent or proactive delivery

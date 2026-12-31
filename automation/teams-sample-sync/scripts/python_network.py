@@ -33,6 +33,9 @@ def loopback(host):
 def network_event(event, args):
     if event == "socket.getaddrinfo":
         host = args[0]
+        if host is None:
+            # A missing host resolves local listener addresses, not external DNS.
+            return
     elif event in {"socket.connect", "socket.sendto"}:
         address = args[1] if event == "socket.connect" else args[-1]
         if not isinstance(address, tuple):

@@ -29,6 +29,23 @@ def feeds():
 
 
 class SdkPolicyTests(unittest.TestCase):
+    def test_release_inventory_filters_and_orders_versions_before_metadata_fetch(self):
+        result = subprocess.run(
+            [sys.executable, "-I", str(Path(POLICY.__file__))],
+            input=json.dumps({
+                "operation": "versions",
+                "pythonVersion": ".".join(map(str, sys.version_info[:3])),
+                "minimum": "1.9.0",
+                "versions": [
+                    "1.8.99", "1.9.0", "1.10.0rc1", "2.0.0",
+                    "1.9.1.dev1", "1.9.0+local", "1.10.0",
+                ],
+            }),
+            text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), ["1.10.0", "1.9.0"])
+
     def test_cli_rejects_actual_interpreter_runtime_mismatch(self):
         result = subprocess.run(
             [sys.executable, "-I", str(Path(__file__).with_name("python_sdk_policy.py"))],

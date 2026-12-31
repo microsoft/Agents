@@ -236,7 +236,8 @@ class PersistentImplementationSession implements ImplementationSession {
       this.status(`[Copilot] ${phase}...\n`)
     }
 
-    const response = await this.session.sendAndWait({ prompt: message }, 30 * 60_000)
+    // The coordinator enforces each language's deadline; this wait also covers Python's longer budget.
+    const response = await this.session.sendAndWait({ prompt: message }, 60 * 60_000)
 
     if (phase) {
       this.status(`[Copilot] ${phase} complete.\n`)

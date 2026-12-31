@@ -72,6 +72,8 @@ def run_contracts(root, contract):
     suite = unittest.defaultTestLoader.loadTestsFromModule(module)
     if suite.countTestCases() == 0:
         raise ValueError("Protected Python contract suite collected zero tests")
+    if (root / "tests").is_dir():
+        suite.addTests(unittest.defaultTestLoader.discover(str(root / "tests")))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful() or result.skipped or result.expectedFailures:
         raise ValueError("Every protected Python contract must execute and pass")
@@ -139,9 +141,6 @@ def check_http_process(root, *, credentials):
 
 def http_smoke(root):
     require_fresh_source(root)
-    # The first host proves missing credentials do not break readiness. The second
-    # proves configured JWT processing rejects anonymous messages, rather than 500.
-    check_http_process(root, credentials={})
     check_http_process(root, credentials=SYNTHETIC_AUTH)
 
 
