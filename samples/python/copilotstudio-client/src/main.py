@@ -4,6 +4,7 @@
 # enable logging for Microsoft Agents library
 # for more information, see README.md for Quickstart Agent
 import logging
+
 ms_agents_logger = logging.getLogger("microsoft_agents")
 ms_agents_logger.addHandler(logging.StreamHandler())
 ms_agents_logger.setLevel(logging.INFO)
@@ -28,6 +29,7 @@ from .local_token_cache import LocalTokenCache
 logger = logging.getLogger(__name__)
 
 load_dotenv()
+load_configuration_from_env(environ)
 
 TOKEN_CACHE = LocalTokenCache("./.local_token_cache.json")
 
@@ -74,16 +76,21 @@ def acquire_token(settings: ConnectionSettings, app_client_id, tenant_id):
 
 def create_client():
     settings = ConnectionSettings(
-        environment_id=environ.get("COPILOTSTUDIOAGENT__ENVIRONMENTID"),
-        agent_identifier=environ.get("COPILOTSTUDIOAGENT__SCHEMANAME"),
+        environment_id=environ.get("COPILOTSTUDIOCLIENTSETTINGS__ENVIRONMENTID")
+        or environ.get("COPILOTSTUDIOAGENT__ENVIRONMENTID", ""),
+        agent_identifier=environ.get("COPILOTSTUDIOCLIENTSETTINGS__SCHEMANAME")
+        or environ.get("COPILOTSTUDIOAGENT__SCHEMANAME", ""),
+        direct_connect_url=environ.get("COPILOTSTUDIOCLIENTSETTINGS__DIRECTCONNECTURL"),
         cloud=None,
         copilot_agent_type=None,
         custom_power_platform_cloud=None,
     )
     token = acquire_token(
         settings,
-        app_client_id=environ.get("COPILOTSTUDIOAGENT__AGENTAPPID"),
-        tenant_id=environ.get("COPILOTSTUDIOAGENT__TENANTID"),
+        app_client_id=environ.get("COPILOTSTUDIOCLIENTSETTINGS__APPCLIENTID")
+        or environ.get("COPILOTSTUDIOAGENT__AGENTAPPID"),
+        tenant_id=environ.get("COPILOTSTUDIOCLIENTSETTINGS__TENANTID")
+        or environ.get("COPILOTSTUDIOAGENT__TENANTID"),
     )
     copilot_client = CopilotClient(settings, token)
     return copilot_client

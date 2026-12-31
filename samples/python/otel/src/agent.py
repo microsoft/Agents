@@ -8,11 +8,13 @@ from dotenv import load_dotenv
 from os import environ
 from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.hosting.core import (
+    ApplicationOptions,
     Authorization,
     AgentApplication,
     TurnState,
     TurnContext,
     MemoryStorage,
+    OutboundHostValidator,
     RouteRank,
 )
 from microsoft_agents.authentication.msal import MsalConnectionManager
@@ -25,14 +27,19 @@ load_dotenv()
 agents_sdk_config = load_configuration_from_env(environ)
 
 STORAGE = MemoryStorage()
-CONNECTION_MANAGER = MsalConnectionManager(**agents_sdk_config)
-ADAPTER = CloudAdapter(connection_manager=CONNECTION_MANAGER)
-AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, **agents_sdk_config)
+CONNECTION_MANAGER = MsalConnectionManager(config=agents_sdk_config)
+HOST_VALIDATOR = OutboundHostValidator.from_config(agents_sdk_config)
+ADAPTER = CloudAdapter(
+    connection_manager=CONNECTION_MANAGER, host_validator=HOST_VALIDATOR
+)
+AUTHORIZATION = Authorization(STORAGE, CONNECTION_MANAGER, config=agents_sdk_config)
 LOGGER = logging.getLogger(__name__)
 
 
 AGENT_APP = AgentApplication[TurnState](
-    storage=STORAGE, adapter=ADAPTER, authorization=AUTHORIZATION, **agents_sdk_config
+    options=ApplicationOptions.from_config(agents_sdk_config),
+    storage=STORAGE,
+    authorization=AUTHORIZATION,
 )
 
 

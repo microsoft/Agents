@@ -29,6 +29,8 @@ declare >=3.10. Check the entire resolved dependency set and wheel availability 
 selected runtime. `microsoft-teams-api` is a legitimate extension dependency; do not ban
 all Teams packages. Remove obsolete Teams application runtime imports and dependencies.
 Do not substitute the older similarly named hosting-teams distribution.
+SDK 1.10+ requires Python >=3.11. Select the hosting recipe from the frozen package
+versions; do not upgrade packages merely to use newer configuration APIs.
 
 ## Application construction and hosting
 
@@ -36,6 +38,9 @@ For the 1.9.0 selection, first read [released API pitfalls](references/sdk-1.9.m
 It records the constructor, injection, readiness, invoke and Graph failures found by real
 synchronization contracts, with source locations inside the released distributions.
 Do not guess repository directory layouts or release-tag URLs as substitutes for those APIs.
+For SDK 1.10+, read [configuration and hosting](references/sdk-1.10-plus.md);
+apply its 1.11-specific rules only when the selected release supports them.
+Keep the 1.9.0 recipe for frozen 1.9.0 targets.
 
 Read the maintained Python reference configured by `canonicalSample` for layout and environment
 settings. Follow the selected SDK's hosting guidance when the reference uses older APIs.
@@ -85,8 +90,9 @@ returning a cancellation callable, and async `reaction(context, operation, messa
 The default scheduler uses asyncio and tracks cancellation. Expose idempotent
 `await app.close_background_tasks()` for server shutdown and protected test cleanup.
 
-For aiohttp, set `app["agent_configuration"]` from the default service connection and
-apply `jwt_authorization_decorator` to `POST /api/messages`. Register `GET /` as a public
+For aiohttp on SDK 1.9.0, set `app["agent_configuration"]` from the default service
+connection. On SDK 1.10+, use the full root configuration instead.
+Apply `jwt_authorization_decorator` to `POST /api/messages`. Register `GET /` as a public
 readiness route. When connection settings are absent, keep public routes available and
 return 503 from the message route. Report incomplete connection settings during startup.
 Serve custom dialog pages at the URLs returned by dialog handlers.

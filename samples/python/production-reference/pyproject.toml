@@ -1,3 +1,8 @@
+[project]
+name = "agents-sdk-production-reference-python"
+version = "0.1.0"
+requires-python = ">=3.11"
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

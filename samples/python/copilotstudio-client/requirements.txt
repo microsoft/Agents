@@ -1,5 +1,5 @@
 python-dotenv
 msal
 aiohttp
-microsoft-agents-activity
-microsoft-agents-copilotstudio-client
+microsoft-agents-activity>=1.11.0,<2
+microsoft-agents-copilotstudio-client>=1.11.0,<2

@@ -9,7 +9,7 @@ permissions:
 
 env:
   NODE_MINVERSION: '22'
-  PYTHON_MINVERSION: '3.10'
+  PYTHON_MINVERSION: '3.11'
 
 jobs:
   check_path:
@@ -129,12 +129,12 @@ jobs:
     needs: check_path
     if: ${{ needs.check_path.outputs.samples_changed == 'true' }}
     name: cd-samples-python
-    runs-on: ubuntu-24.04 # Preserve installer availability for the Python 3.10 minimum.
+    runs-on: ubuntu-24.04 # Preserve installer availability for the Python 3.11 minimum.
 
     strategy:
       matrix:
         # NOTE: keep first entry in sync with env.PYTHON_MINVERSION
-        python-version: ['3.10', '3.x']
+        python-version: ['3.11', '3.x']
 
     steps:
       - name: Checkout repository

@@ -6,48 +6,25 @@ from microsoft_agents.authentication.msal import MsalConnectionManager
 from microsoft_agents.hosting.aiohttp import CloudAdapter
 from microsoft_agents.hosting.core import (
     AgentApplication,
-    AgentAuthConfiguration,
+    ApplicationOptions,
+    Authorization,
     OutboundHostValidator,
 )
-from microsoft_agents.hosting.core.authorization import AuthTypes
 
 from .issue_capture import advance_issue_capture
 
 
 def create_agent(config, storage, telemetry):
-    auth = AgentAuthConfiguration(
-        client_id=config.client_id or None,
-        tenant_id=config.tenant_id or None,
-        auth_type=AuthTypes.user_managed_identity if config.production else AuthTypes.client_secret,
-        client_secret=config.client_secret or None,
-        anonymous_allowed=not config.production,
-        validate_issuer=config.production,
-        issuers=["https://api.botframework.com"],
-    )
-    connections = MsalConnectionManager(
-        connections_configurations={"SERVICE_CONNECTION": auth},
-        connections_map=[
-            {
-                "SERVICEURL": "*",
-                "CONNECTION": "SERVICE_CONNECTION",
-                "AUDIENCE": config.client_id,
-            }
-        ],
-    )
+    sdk_config = config.sdk_config
+    connections = MsalConnectionManager(config=sdk_config)
     adapter = CloudAdapter(
         connection_manager=connections,
-        host_validator=OutboundHostValidator(
-            enabled=config.production,
-            hosts=["webchat.botframework.com"],
-            include_default_microsoft_hosts=False,
-        ),
+        host_validator=OutboundHostValidator.from_config(sdk_config),
     )
     agent = AgentApplication(
-        adapter=adapter,
+        options=ApplicationOptions.from_config(sdk_config),
         storage=storage,
-        connection_manager=connections,
-        start_typing_timer=False,
-        remove_recipient_mention=False,
+        authorization=Authorization(storage, connections, config=sdk_config),
     )
 
     @agent.after_turn
@@ -93,4 +70,4 @@ def create_agent(config, storage, telemetry):
             "Sorry, the request could not be processed. Please try again later."
         )
 
-    return agent, auth
+    return agent, adapter, sdk_config
